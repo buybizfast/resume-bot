@@ -21,7 +21,7 @@ export const blogPosts: BlogPost[] = [
     tags: ['job scam', 'fake job posting', 'job search tips', 'employment scam'],
     content: `
 <h2>How Can You Tell If a Job Posting Is Fake?</h2>
-<p><strong>A fake job posting is a fraudulent listing designed to steal your personal information, money, or both: and they are more common than most job seekers realize.</strong> The FBI reported over $2 billion in losses from employment scams in 2023. Knowing the warning signs before you apply can save you from becoming a statistic.</p>
+<p><strong>A fake job posting is a fraudulent listing designed to steal your personal information, money, or both: and they are more common than most job seekers realize.</strong> People reported losing <a href="https://www.consumer.ftc.gov/consumer-alerts/2025/03/top-scams-2024" target="_blank" rel="noopener noreferrer">$501 million to job scams in 2024</a>, up from $90 million in 2020, according to the FTC. Knowing the warning signs before you apply can save you from becoming a statistic.</p>
 
 <h2>What Are the Most Common Red Flags in a Fake Job Posting?</h2>
 <p><strong>The most reliable red flag is a vague job description that lacks specific responsibilities, required skills, or company details.</strong> Legitimate employers know exactly what they need. If a posting says "earn $5,000/week from home: no experience needed," that is a scam formula, not a job offer.</p>
@@ -115,14 +115,14 @@ export const blogPosts: BlogPost[] = [
   {
     slug: 'ats-resume-tips-beat-the-bots',
     title: 'ATS Resume Tips: How to Beat the Bots and Get More Interviews',
-    excerpt: 'Over 98% of Fortune 500 companies use ATS software to filter resumes. These proven tips will help your resume pass the scan and reach a human recruiter.',
+    excerpt: 'About 97% of Fortune 500 companies use ATS software to manage applications. These proven tips will help your resume pass the scan and reach a human recruiter.',
     date: '2026-03-10',
     readTime: '7 min read',
     category: 'Resume Tips',
     tags: ['ATS resume', 'applicant tracking system', 'resume tips', 'job search', 'ATS optimization'],
     content: `
 <h2>What Is an ATS and Why Does It Matter for Your Resume?</h2>
-<p><strong>An Applicant Tracking System (ATS) is software that automatically scans, parses, and ranks resumes before a human recruiter ever sees them: and over 98% of Fortune 500 companies use one.</strong> Every employer sets theirs up differently. A clear resume that uses the job post's own words, where they are true for you, is easier for both the software and the recruiter to match.</p>
+<p><strong>An Applicant Tracking System (ATS) is software that employers use to collect, search, and sort applications, and about 97% of Fortune 500 companies use one.</strong> That figure comes from <a href="https://www.jobscan.co/blog/fortune-500-use-applicant-tracking-systems/" target="_blank" rel="noopener noreferrer">Jobscan's 2026 report</a>, which looked at company career sites. Every employer sets theirs up differently. A clear resume that uses the job post's own words, where they are true for you, is easier for both the software and the recruiter to match.</p>
 
 <h2>What Resume Format Works Best for ATS?</h2>
 <p><strong>A single-column, chronological resume in a standard font (such as Arial, Calibri, or Times New Roman) at 10–12pt size is the most ATS-compatible format.</strong> Avoid tables, text boxes, headers/footers for important content, graphics, and columns: ATS parsers read left to right and top to bottom, and complex layouts cause parsing errors that bury your information.</p>
@@ -165,7 +165,7 @@ export const blogPosts: BlogPost[] = [
           '@context': 'https://schema.org',
           '@type': 'BlogPosting',
           headline: 'ATS Resume Tips: How to Beat the Bots and Get More Interviews',
-          description: 'Over 98% of Fortune 500 companies use ATS software to filter resumes. These proven tips will help your resume pass the scan and reach a human recruiter.',
+          description: 'About 97% of Fortune 500 companies use ATS software to manage applications. These proven tips will help your resume pass the scan and reach a human recruiter.',
           datePublished: '2026-03-10',
           dateModified: '2026-03-10',
           author: { '@type': 'Person', name: 'Jacques Potts' },
@@ -183,7 +183,7 @@ export const blogPosts: BlogPost[] = [
               name: 'What is an ATS and why does it matter for your resume?',
               acceptedAnswer: {
                 '@type': 'Answer',
-                text: 'An Applicant Tracking System (ATS) is software that automatically scans, parses, and ranks resumes before a human recruiter ever sees them: over 98% of Fortune 500 companies use one. Every employer sets theirs up differently, so a clear resume that matches the job post is the best approach.',
+                text: 'An Applicant Tracking System (ATS) is software that employers use to collect, search, and sort applications. About 97% of Fortune 500 companies use one, according to Jobscan\'s 2026 report. Every employer sets theirs up differently, so a clear resume that matches the job post is the best approach.',
               },
             },
             {
@@ -232,10 +232,10 @@ export const blogPosts: BlogPost[] = [
     tags: ['cover letter tips', 'how to write a cover letter', 'job application', 'career advice'],
     content: `
 <h2>Do Hiring Managers Actually Read Cover Letters?</h2>
-<p><strong>Yes: 83% of hiring managers say a great cover letter can get a candidate an interview even when their resume is not a perfect fit, according to ResumeLab's 2023 survey.</strong> The catch is that a bad cover letter is actively harmful: 74% say a poorly written cover letter causes them to reject a candidate. A cover letter is not optional: it is a risk that only pays off if it is written well.</p>
+<p><strong>Often, yes: 83% of hiring decision-makers in a ResumeLab survey said a great cover letter could win an interview even when the resume was not strong enough alone.</strong> It was a small survey of 200 people (<a href="https://www.humanresourcesonline.net/are-cover-letters-important-83-of-recruiters-say-yes" target="_blank" rel="noopener noreferrer">see the results</a>), so treat it as a guide. In the same survey, 74% said they read cover letters when the job requires one. A rushed letter can still hurt you, so write it well or keep it short.</p>
 
 <h2>How Long Should a Cover Letter Be?</h2>
-<p><strong>An effective cover letter is three to four paragraphs and fits on one page: approximately 250 to 400 words.</strong> Hiring managers spend an average of seven seconds scanning a resume; they spend even less on a cover letter. Every sentence must earn its place. If you cannot explain why you want this specific role at this specific company in four paragraphs, you have not done enough research.</p>
+<p><strong>An effective cover letter is three to four paragraphs and fits on one page: approximately 250 to 400 words.</strong> Recruiters spent about <a href="https://www.hrdive.com/news/eye-tracking-study-shows-recruiters-look-at-resumes-for-7-seconds/541582/" target="_blank" rel="noopener noreferrer">seven seconds on a first look at a resume</a> in a 2018 Ladders study, so expect a quick read. Every sentence must earn its place. If you cannot explain why you want this specific role at this specific company in four paragraphs, you have not done enough research.</p>
 
 <h2>What Should the First Paragraph of a Cover Letter Say?</h2>
 <p><strong>The opening paragraph should name the specific role, demonstrate you know what the company actually does, and immediately state the strongest reason you are qualified: all in two to three sentences.</strong> Avoid generic openers like "I am writing to express my interest in the position." Instead, lead with a specific accomplishment or a sharp observation about the company's work: "Your team's expansion into Latin American markets caught my attention because I spent three years building distribution channels in Mexico and Colombia."</p>
@@ -285,7 +285,7 @@ export const blogPosts: BlogPost[] = [
               name: 'Do hiring managers actually read cover letters?',
               acceptedAnswer: {
                 '@type': 'Answer',
-                text: 'Yes: 83% of hiring managers say a great cover letter can get a candidate an interview even when their resume is not a perfect fit. However, 74% say a poorly written cover letter causes them to reject a candidate.',
+                text: 'Often, yes. In a ResumeLab survey of 200 hiring decision-makers, 83% said a great cover letter could win an interview even when the resume was not strong enough alone.',
               },
             },
             {

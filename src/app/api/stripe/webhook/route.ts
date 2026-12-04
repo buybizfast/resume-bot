@@ -48,42 +48,45 @@ export async function POST(request: NextRequest) {
     }
 
     try {
-      // Idempotency check — don't double-credit
-      const existingPayment = await adminDb
-        .collection('payments')
-        .where('stripeSessionId', '==', session.id)
-        .limit(1)
-        .get();
+      const payments = adminDb.collection('payments');
+      // One record per checkout, named after the Stripe session, so a retry can never credit twice.
+      const paymentRef = payments.doc(session.id);
+      const userRef = adminDb.collection('users').doc(userId);
 
-      if (!existingPayment.empty) {
-        console.log('[Stripe Webhook] Payment already processed:', session.id);
-        return NextResponse.json({ received: true });
-      }
+      // The payment record and the credits are saved together or not at all.
+      const credited = await adminDb.runTransaction(async (tx) => {
+        const existing = await tx.get(paymentRef);
+        // Older payments were saved under random names.
+        const older = await tx.get(payments.where('stripeSessionId', '==', session.id).limit(1));
+        if (existing.exists || !older.empty) return false;
 
-      // Create payment record
-      await adminDb.collection('payments').add({
-        userId,
-        stripePaymentIntentId: session.payment_intent || '',
-        stripeSessionId: session.id,
-        amountCents: session.amount_total || 0,
-        fixesPurchased: fixes,
-        tier: tier || 'unknown',
-        status: 'completed',
-        createdAt: FieldValue.serverTimestamp(),
+        tx.set(paymentRef, {
+          userId,
+          stripePaymentIntentId: session.payment_intent || '',
+          stripeSessionId: session.id,
+          amountCents: session.amount_total || 0,
+          fixesPurchased: fixes,
+          tier: tier || 'unknown',
+          status: 'completed',
+          createdAt: FieldValue.serverTimestamp(),
+        });
+        tx.update(userRef, {
+          fixesRemaining: FieldValue.increment(fixes),
+          totalPaidFixes: FieldValue.increment(fixes),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        return true;
       });
 
-      // Credit the user's account
-      await adminDb.collection('users').doc(userId).update({
-        fixesRemaining: FieldValue.increment(fixes),
-        totalPaidFixes: FieldValue.increment(fixes),
-        updatedAt: FieldValue.serverTimestamp(),
-      });
-
-      console.log(`[Stripe Webhook] Credited ${fixes} fixes to user ${userId}`);
+      console.log(
+        credited
+          ? `[Stripe Webhook] Credited ${fixes} fixes to user ${userId}`
+          : `[Stripe Webhook] Payment already processed: ${session.id}`
+      );
     } catch (err) {
-      console.error('[Stripe Webhook] Error processing payment:', err);
-      // Return 200 to prevent Stripe retries causing duplicate credits
-      return NextResponse.json({ received: true, error: 'Processing error logged' });
+      console.error('[Stripe Webhook] Could not save payment, asking Stripe to retry:', session.id, err);
+      // An error answer makes Stripe send the event again. Retries are safe, see above.
+      return NextResponse.json({ error: 'Payment not saved yet' }, { status: 500 });
     }
   }
 
