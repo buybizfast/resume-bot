@@ -45,7 +45,7 @@ Run `npm test`, `npm run typecheck`, and `npm run scam:report` for the before/af
 
 ## Limits and estimated cost
 
-Estimates from list prices on December 4, 2026, not measured. Real figures are logged as `[ai-cost]`.
+Estimates from list prices on December 4, 2026, except where noted. Two real scam checks that day cost $0.12 and $0.13. Real figures are logged as `[ai-cost]`.
 
 | Action | Estimated cost | Limit |
 | --- | --- | --- |
@@ -56,4 +56,4 @@ Estimates from list prices on December 4, 2026, not measured. Real figures are l
 | AI tips | under $0.01 | 20 a day per visitor |
 | Build Your Name plan | under $0.01 | 5 a day per visitor |
 
-Free AI work also stops at `AI_FREE_DAILY_BUDGET_USD` a day (default 10). Credits are never blocked by it. Counters use the Firestore collection `usageLimits`; add a TTL policy on `expiresAt` to clear old ones. `firestore.rules` holds suggested database rules and is not deployed from here.
+Free AI work also stops at `AI_FREE_DAILY_BUDGET_USD` a day (default 10). Credits are never blocked by it. Counters use the Firestore collection `usageLimits`; add a TTL policy on `expiresAt` to clear old ones. `firestore.rules` matches the live database rules (published December 4, 2026). Changes there must be published in the Firebase console.

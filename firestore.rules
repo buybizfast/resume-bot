@@ -1,8 +1,8 @@
-// Suggested Firestore rules. NOT deployed by this repo. Compare with the live rules in
-// the Firebase console before publishing.
+// The live rules, published in the Firebase console on December 4, 2026.
+// Pushing this repo does not publish them. After a change here, publish it there too.
 //
 // The browser creates a person's own user record at first sign-in (AuthProvider.tsx).
-// Without rules like these, someone could create or edit that record with free credits
+// Without these rules, someone could create or edit that record with free credits
 // or isAdmin set to true. Everything else goes through the server, which skips rules.
 rules_version = '2';
 service cloud.firestore {
