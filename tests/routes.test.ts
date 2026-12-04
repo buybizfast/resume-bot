@@ -12,7 +12,7 @@ vi.mock('@/lib/ai', async (original) => {
     ai.prompts.push(prompt);
     const text = ai.answers.shift();
     if (text === undefined) throw new real.AIError('down');
-    return { text, searchResults: [], costUsd: 0.01 };
+    return { text, searchResults: [], searchesOk: 0, searchesFailed: 0, costUsd: 0.01 };
   };
   return {
     ...real,
@@ -169,6 +169,16 @@ describe('brand-plan', () => {
     const res = await brand(post(body));
     expect(res.status).toBe(200);
     expect((await res.json()).plan.posts).toHaveLength(3);
+  });
+  it('cuts a made-up sentence or post and keeps the rest', async () => {
+    const about = `${plan.about} At Book Nook I helped customers find books and ran the register, and I worked on the spring inventory with my coworkers. I also cut checkout wait times by changing the lane schedule.`;
+    ai.answers = [wrap({ ...plan, about: `${about} I also have 15 years of experience.`, posts: [...plan.posts, { platform: 'LinkedIn', hook: 'How I trained 900 cashiers', outline: 'x' }] })];
+    const res = await brand(post(body));
+    expect(res.status).toBe(200);
+    const { plan: result } = await res.json();
+    expect(result.about).toBe(about);
+    expect(JSON.stringify(result)).not.toMatch(/900|15 years/);
+    expect(result.posts).toHaveLength(3);
   });
   it('refuses made-up experience in the profile', async () => {
     const fake = wrap({ ...plan, about: 'I have 15 years of experience and was a director at Walmart.' });

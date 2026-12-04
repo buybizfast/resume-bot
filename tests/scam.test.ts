@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { JOB_POSTS } from './fixtures/job-posts';
 import { findPostingSignals } from '@/lib/scam/signals';
 import { NO_REVIEW, parseReview, type PostingReview } from '@/lib/scam/posting-review';
-import { parseResearch, unavailableResearch, type Source } from '@/lib/scam/research';
+import { parseResearch, trustResearch, unavailableResearch, type Source } from '@/lib/scam/research';
 import { assessJob, CAUTION_AT, scoreSignals } from '@/lib/scam/verdict';
 
 const SOURCES: Source[] = [
@@ -85,5 +85,17 @@ describe('verdict', () => {
   });
   it('finding nothing online is never low risk', () => {
     expect(run(LEGIT, parseResearch(answer([], null), SOURCES)).verdict).toBe('could_not_verify');
+  });
+});
+
+describe('broken searches', () => {
+  const nothing = parseResearch(answer([], null), SOURCES);
+  it('never says "no trace" when the searches broke or barely ran', () => {
+    expect(trustResearch(nothing, 3, 1).status).toBe('unavailable');
+    expect(trustResearch(nothing, 1, 0).status).toBe('unavailable');
+    expect(trustResearch(nothing, 3, 0).identity).toBe('not_found');
+  });
+  it('keeps real findings even if one search broke', () => {
+    expect(trustResearch(verified, 2, 1)).toBe(verified);
   });
 });

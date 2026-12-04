@@ -41,6 +41,9 @@ export interface AIResult {
   text: string;
   /** Pages the search tool returned. Empty when no search was asked for. */
   searchResults: WebSource[];
+  /** Searches that came back with pages, and searches that broke. */
+  searchesOk: number;
+  searchesFailed: number;
   costUsd: number;
 }
 
@@ -63,6 +66,8 @@ async function runPrompt(prompt: string, opts: GenerateOptions & { maxSearches?:
   const model = opts.model ?? MODELS.writing;
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: prompt }];
   const searchResults: WebSource[] = [];
+  let searchesOk = 0;
+  let searchesFailed = 0;
   const usage: Usage = { inputTokens: 0, outputTokens: 0, searches: 0 };
   const spent = () => estimateCostUsd(model, usage);
   const signal = AbortSignal.timeout(DEADLINE_MS);
@@ -82,7 +87,18 @@ async function runPrompt(prompt: string, opts: GenerateOptions & { maxSearches?:
           output_config: { effort: opts.effort ?? 'medium' },
           messages,
           ...(opts.maxSearches
-            ? { tools: [{ type: 'web_search_20260209' as const, name: 'web_search' as const, max_uses: searchesLeft }] }
+            ? {
+                tools: [
+                  {
+                    type: 'web_search_20260209' as const,
+                    name: 'web_search' as const,
+                    max_uses: searchesLeft,
+                    // Otherwise the AI searches from code it writes, and a bug in that code
+                    // uses up the few searches we allow without it seeing any results.
+                    allowed_callers: ['direct' as const],
+                  },
+                ],
+              }
             : {}),
           // Re-run a safety-declined request on Anthropic's recommended fallback model.
           // Server-side fallbacks aren't available for Haiku.
@@ -104,8 +120,11 @@ async function runPrompt(prompt: string, opts: GenerateOptions & { maxSearches?:
         if (block.type !== 'web_search_tool_result') continue;
         // Success is a list of results; failure is a single error object.
         if (Array.isArray(block.content)) {
+          searchesOk++;
           for (const r of block.content) searchResults.push({ title: r.title, url: r.url });
         } else {
+          // Asking for one search too many is normal. The earlier ones still count.
+          if (block.content.error_code !== 'max_uses_exceeded') searchesFailed++;
           console.warn(`[ai] ${opts.label}: web search error`, block.content.error_code);
         }
       }
@@ -150,7 +169,7 @@ async function runPrompt(prompt: string, opts: GenerateOptions & { maxSearches?:
     .trim();
 
   if (!text) throw new AIError('The AI returned an empty response. Please try again.', costUsd);
-  return { text, searchResults, costUsd };
+  return { text, searchResults, searchesOk, searchesFailed, costUsd };
 }
 
 /** Send one prompt to Claude. Throws AIError with a user-safe message on failure. */

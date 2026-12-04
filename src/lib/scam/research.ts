@@ -128,6 +128,16 @@ function plain(value: unknown, max: number): string {
   return value.replace(/\s*—\s*/g, ', ').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
+/**
+ * "We found no trace" is a strong thing to say, so it needs searches that worked.
+ * If they broke or barely ran, say the research did not happen instead.
+ */
+export function trustResearch(research: Research, searchesOk: number, searchesFailed: number): Research {
+  if (research.status !== 'done' || research.findings.length > 0) return research;
+  if (searchesFailed === 0 && searchesOk >= 2) return research;
+  return unavailableResearch('Live web search did not work properly this time. Please try again in a minute.');
+}
+
 const PROOF_TYPES: ReadonlySet<FindingType> = new Set([
   'linkedin_page', 'business_listing', 'employee_reviews', 'news',
 ]);

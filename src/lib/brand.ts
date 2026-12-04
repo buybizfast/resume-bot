@@ -116,8 +116,26 @@ export function readPlan(answer: string, platforms: Platform[]): BrandPlan | nul
   return complete ? plan : null;
 }
 
+const IN_THEIR_VOICE = /\b(?:I|I'm|I've|I'd|me|my)\b/;
+
+/**
+ * Cut the parts that fail the fact check: single sentences of the about section, and
+ * posts with a personal hook. Only ever removes text. If too much would go, the part is
+ * left alone, so checkPlan still rejects the plan.
+ */
+export function trimPlan(plan: BrandPlan, own: string, context: string): BrandPlan {
+  const ok = (text: string) => checkLetter(text, own, context).length === 0;
+  const posts = plan.posts.filter((p) => !IN_THEIR_VOICE.test(p.hook) || ok(p.hook));
+  const about = plan.about.split(/(?<=[.!?])\s+/).filter(ok).join(' ');
+  return {
+    ...plan,
+    posts: posts.length >= 3 ? posts : plan.posts,
+    about: about.split(' ').length >= 40 ? about : plan.about,
+  };
+}
+
 /** Everything written in the person's voice has to match what they told us. */
 export function checkPlan(plan: BrandPlan, own: string, context: string): Problem[] {
-  const personalHooks = plan.posts.map((p) => p.hook).filter((h) => /\b(?:I|I'm|I've|I'd|me|my)\b/.test(h));
+  const personalHooks = plan.posts.map((p) => p.hook).filter((h) => IN_THEIR_VOICE.test(h));
   return checkLetter([plan.positioning, plan.headline, plan.about, ...personalHooks].join('\n'), own, context);
 }

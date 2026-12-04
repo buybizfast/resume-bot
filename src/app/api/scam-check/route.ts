@@ -5,7 +5,7 @@ import { errorResponse, InputError, MAX, readJson, text, tooMany } from '@/lib/a
 import { verifyAuth } from '@/lib/auth-helpers';
 import { clientIp, consume, consumeLocal, LIMITS, LOCAL_LIMITS, refund, reserveFreeBudget } from '@/lib/limits';
 import { buildReviewPrompt, NO_REVIEW, parseReview, type PostingReview } from '@/lib/scam/posting-review';
-import { buildResearchPrompt, hostOf, parseResearch, unavailableResearch, type Research, type ResearchInput } from '@/lib/scam/research';
+import { buildResearchPrompt, hostOf, parseResearch, trustResearch, unavailableResearch, type Research, type ResearchInput } from '@/lib/scam/research';
 import { assessJob, contactDomains } from '@/lib/scam/verdict';
 
 export const maxDuration = 150;
@@ -60,7 +60,7 @@ async function runAI(
         cost: r.costUsd,
         // No search results means the answer came from memory, which is not research.
         value: r.searchResults.length > 0
-          ? parseResearch(r.text, r.searchResults)
+          ? trustResearch(parseResearch(r.text, r.searchResults), r.searchesOk, r.searchesFailed)
           : unavailableResearch('Live web search did not return anything this time. Please try again in a minute.'),
       }),
       (err) => ({ cost: failed(err).cost, value: unavailableResearch(failed(err).reason) })

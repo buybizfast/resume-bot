@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { AIError, isAIConfigured, AI_NOT_CONFIGURED_ERROR, MODELS } from '@/lib/ai';
 import { EXPECTED_COST_USD } from '@/lib/ai-costs';
 import { errorResponse, InputError, MAX, readJson, tagged, text, tooMany } from '@/lib/api-input';
-import { checkPlan, GOALS, isGoal, PLATFORMS, readPlan } from '@/lib/brand';
+import { checkPlan, GOALS, isGoal, PLATFORMS, readPlan, trimPlan } from '@/lib/brand';
 import { HONESTY_RULES, InventedFactsError, writeHonestly } from '@/lib/honest-writing';
 import { clientIp, consume, LIMITS, reserveFreeBudget } from '@/lib/limits';
 
@@ -47,7 +47,7 @@ Answer with one JSON object between the markers and nothing else:
 PLAN_START
 {
   "positioning": "one sentence on who they help and with what",
-  "headline": "a profile headline, under 200 characters, true today",
+  "headline": "a profile headline in sentence case, under 200 characters, true today",
   "about": "a short about section in first person, 80 to 130 words, in a natural voice",
   "topics": [ { "name": "a topic to own", "why": "why it fits their experience and matters to people in this field" } ],
   "posts": [ { "platform": "one of the platforms above", "hook": "the first line", "outline": "what to say, in 2 or 3 sentences, suited to that platform" } ],
@@ -58,6 +58,8 @@ PLAN_END
 
 Give 3 topics, 6 posts, 4 weeks of 3 steps each, and 2 own_thing ideas. Make it specific to this field. Assume they have a job, little time and no following yet.`;
 
+    const own = `${resumeText}\n${knownFor}`;
+    const context = `${industry}\n${PLATFORMS.join(' ')}`;
     let spent = 0;
     try {
       const { value, costUsd } = await writeHonestly({
@@ -66,8 +68,11 @@ Give 3 topics, 6 posts, 4 weeks of 3 steps each, and 2 own_thing ideas. Make it 
         model: MODELS.light,
         effort: 'medium',
         maxTokens: 10_000,
-        read: (answer) => readPlan(answer, platforms),
-        check: (plan) => checkPlan(plan, `${resumeText}\n${knownFor}`, `${industry}\n${PLATFORMS.join(' ')}`),
+        read: (answer) => {
+          const plan = readPlan(answer, platforms);
+          return plan && trimPlan(plan, own, context);
+        },
+        check: (plan) => checkPlan(plan, own, context),
       });
       spent = costUsd;
       return NextResponse.json({ plan: value });
