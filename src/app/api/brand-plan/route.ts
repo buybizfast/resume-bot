@@ -4,7 +4,8 @@ import { EXPECTED_COST_USD } from '@/lib/ai-costs';
 import { errorResponse, InputError, MAX, readJson, tagged, text, tooMany } from '@/lib/api-input';
 import { checkPlan, GOALS, isGoal, PLATFORMS, readPlan, trimPlan } from '@/lib/brand';
 import { HONESTY_RULES, InventedFactsError, writeHonestly } from '@/lib/honest-writing';
-import { clientIp, consume, LIMITS, reserveFreeBudget } from '@/lib/limits';
+import { clientIp, consume, LIMITS, refund, reserveFreeBudget } from '@/lib/limits';
+import { withCredit } from '@/lib/paid-action';
 
 export const maxDuration = 290;
 
@@ -20,12 +21,6 @@ export async function POST(request: NextRequest) {
     if (platforms.length === 0) throw new InputError('Pick at least one platform.');
     if (!resumeText && !knownFor) throw new InputError('Pick a resume, or tell us what you want to be known for.');
     if (!isAIConfigured()) return NextResponse.json({ error: AI_NOT_CONFIGURED_ERROR }, { status: 503 });
-
-    if (!(await consume(LIMITS.brandPlan, clientIp(request)))) {
-      return tooMany('You have made all your plans for today. Come back tomorrow for more.');
-    }
-    const budget = await reserveFreeBudget(EXPECTED_COST_USD.brandPlan);
-    if (!budget) return tooMany('Personal plans are done for today. New ones open tomorrow.');
 
     const prompt = `Help this person become known in their field through social media, so they have more control over their career than a resume alone gives them. Their goal: ${GOALS[body.goal]}.
 
@@ -60,9 +55,8 @@ Give 3 topics, 6 posts, 4 weeks of 3 steps each, and 2 own_thing ideas. Make it 
 
     const own = `${resumeText}\n${knownFor}`;
     const context = `${industry}\n${PLATFORMS.join(' ')}`;
-    let spent = 0;
-    try {
-      const { value, costUsd } = await writeHonestly({
+    const write = () =>
+      writeHonestly({
         label: 'brand-plan',
         prompt,
         model: MODELS.light,
@@ -74,10 +68,28 @@ Give 3 topics, 6 posts, 4 weeks of 3 steps each, and 2 own_thing ideas. Make it 
         },
         check: (plan) => checkPlan(plan, own, context),
       });
+
+    // Free ones first. A credit is only used when they are gone and the person said yes.
+    const ip = clientIp(request);
+    const free = (await consume(LIMITS.brandPlanTries, ip)) && (await consume(LIMITS.brandPlan, ip));
+    const budget = free ? await reserveFreeBudget(EXPECTED_COST_USD.brandPlan) : null;
+    if (!budget) {
+      if (free) await refund(LIMITS.brandPlan, ip);
+      if (body.useCredit === true) {
+        return await withCredit(request, 'Build Your Name', async () => ({ plan: (await write()).value }));
+      }
+      return tooMany(free ? 'Free plans are done for today.' : 'You have used your free plans for today.', { needsCredit: true });
+    }
+
+    let spent = 0;
+    try {
+      const { value, costUsd } = await write();
       spent = costUsd;
       return NextResponse.json({ plan: value });
     } catch (err) {
       if (err instanceof AIError || err instanceof InventedFactsError) spent = err.costUsd;
+      // They got no plan, so the free one is still theirs.
+      await refund(LIMITS.brandPlan, ip);
       throw err;
     } finally {
       await budget.settle(spent);

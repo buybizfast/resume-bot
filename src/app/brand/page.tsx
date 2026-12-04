@@ -2,7 +2,9 @@
 
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
+import CreditOffer from '@/components/payments/CreditOffer';
 import { useAI } from '@/hooks/useAI';
+import { usePaymentReturn } from '@/hooks/usePaymentReturn';
 import { useResumeStore } from '@/hooks/useResumeStore';
 import { GOALS, GROUND_RULES, PLATFORMS, STARTER_PLAN, type BrandPlan, type Goal, type Platform } from '@/lib/brand';
 import { htmlToText } from '@/lib/html-text';
@@ -115,7 +117,7 @@ function Plan({ plan }: { plan: BrandPlan }) {
 
 export default function BrandPage() {
   const resumes = useResumeStore((s) => s.resumes);
-  const { loading, error, getBrandPlan } = useAI();
+  const { loading, error, needsCredit, getBrandPlan } = useAI();
   // Saved resumes exist only in the browser, so wait for it before listing them.
   const [ready, setReady] = useState(false);
   const [resumeId, setResumeId] = useState<string | null>(null);
@@ -132,10 +134,18 @@ export default function BrandPage() {
   const resume = resumeId === '' ? undefined : choices.find((r) => r.id === resumeId) ?? choices[0];
   const canSubmit = industry.trim() !== '' && platforms.length > 0 && (resume !== undefined || knownFor.trim() !== '');
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const draft = { resumeId, industry, knownFor, goal, platforms };
+  const paid = usePaymentReturn<typeof draft>('/brand', (d) => {
+    setResumeId(d.resumeId);
+    setIndustry(d.industry);
+    setKnownFor(d.knownFor);
+    setGoal(d.goal);
+    setPlatforms(d.platforms);
+  });
+
+  const makePlan = async (useCredit: boolean) => {
     const result = await getBrandPlan({
-      industry, knownFor, goal, platforms, resumeText: resume ? htmlToText(resume.html) : '',
+      industry, knownFor, goal, platforms, resumeText: resume ? htmlToText(resume.html) : '', useCredit,
     });
     if (result?.plan) setPlan(result.plan);
   };
@@ -160,7 +170,7 @@ export default function BrandPage() {
           </p>
         </div>
 
-        <form onSubmit={submit} className={`${CARD} space-y-5`}>
+        <form onSubmit={(e: FormEvent) => { e.preventDefault(); makePlan(false); }} className={`${CARD} space-y-5`}>
           <div>
             <label htmlFor="industry" className={LABEL}>Your industry, or the one you want to be in</label>
             <input id="industry" className={FIELD} value={industry} maxLength={150} onChange={(e) => setIndustry(e.target.value)} placeholder="e.g., Nursing, HVAC, marketing" />
@@ -207,12 +217,24 @@ export default function BrandPage() {
           >
             {loading ? 'Making your plan...' : 'Make my plan'}
           </button>
-          {error && (
+          <p className="text-xs text-[var(--text-muted)]">You get free plans every day. After that, a plan uses 1 fix.</p>
+          {paid && <p role="status" className="text-sm font-semibold text-[var(--accent)]">Payment received. Your fixes can take a moment to show up.</p>}
+          {error && !needsCredit && (
             <p role="alert" className="rounded-md bg-[var(--danger-light)] p-3 text-sm text-[var(--danger)]">
               {error} The starter plan below works in the meantime.
             </p>
           )}
         </form>
+
+        {needsCredit && (
+          <CreditOffer
+            message="Your free plans are used up for today."
+            buys="a personal plan"
+            page="/brand"
+            draft={draft}
+            onUse={() => makePlan(true)}
+          />
+        )}
 
         {plan ? (
           <Plan plan={plan} />

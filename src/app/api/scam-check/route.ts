@@ -6,6 +6,7 @@ import { verifyAuth } from '@/lib/auth-helpers';
 import { clientIp, consume, consumeLocal, LIMITS, LOCAL_LIMITS, refund, reserveFreeBudget } from '@/lib/limits';
 import { buildReviewPrompt, NO_REVIEW, parseReview, type PostingReview } from '@/lib/scam/posting-review';
 import { buildResearchPrompt, hostOf, parseResearch, trustResearch, unavailableResearch, type Research, type ResearchInput } from '@/lib/scam/research';
+import { withCredit } from '@/lib/paid-action';
 import { assessJob, contactDomains } from '@/lib/scam/verdict';
 
 export const maxDuration = 150;
@@ -23,19 +24,22 @@ async function whoIsAsking(request: NextRequest) {
   return { limit: LIMITS.scamResearchVisitor, who: clientIp(request) };
 }
 
-async function runAI(
-  request: NextRequest,
-  input: ResearchInput,
-  jobText: string
-): Promise<{ research: Research; review: PostingReview }> {
-  const skip = (reason: string) => ({ research: unavailableResearch(reason), review: NO_REVIEW });
+interface Checked {
+  research: Research;
+  review: PostingReview;
+  /** Today's free checks are gone, so a full one takes a credit. */
+  needsCredit?: boolean;
+}
+
+async function runFree(request: NextRequest, input: ResearchInput, jobText: string): Promise<Checked> {
+  const skip = (reason: string, needsCredit = false) => ({ research: unavailableResearch(reason), review: NO_REVIEW, needsCredit });
   if (!isAIConfigured()) return skip('Online research is not available right now.');
 
   const { limit, who } = await whoIsAsking(request);
   let budget: Awaited<ReturnType<typeof reserveFreeBudget>>;
   try {
     if (!(await consume(limit, who))) {
-      return skip(`You have used your ${limit.max} full checks for today, so we did not research the company online.`);
+      return skip(`You have used your ${limit.max} free full checks for today, so we did not research the company online.`, true);
     }
     budget = await reserveFreeBudget(EXPECTED_COST_USD.scamCheck);
   } catch {
@@ -43,9 +47,17 @@ async function runAI(
   }
   if (!budget) {
     await refund(limit, who);
-    return skip('Online research has reached its limit for today. It opens again tomorrow.');
+    return skip('Free full checks are done for today, so we did not research the company online.', true);
   }
 
+  const { cost, ...checked } = await runAI(input, jobText);
+  await budget.settle(cost.research + cost.review);
+  // Give the check back only if it cost us next to nothing, so failures cannot be farmed.
+  if (checked.research.status !== 'done' && cost.research < 0.01) await refund(limit, who);
+  return checked;
+}
+
+async function runAI(input: ResearchInput, jobText: string) {
   const failed = (err: unknown) => ({
     cost: err instanceof AIError ? err.costUsd : 0,
     reason: err instanceof AIError ? err.message : 'Online research did not work this time.',
@@ -73,10 +85,7 @@ async function runAI(
       : { cost: 0, value: NO_REVIEW },
   ]);
 
-  await budget.settle(research.cost + review.cost);
-  // Give the check back only if it cost us next to nothing, so failures cannot be farmed.
-  if (research.value.status !== 'done' && research.cost < 0.01) await refund(limit, who);
-  return { research: research.value, review: review.value };
+  return { research: research.value, review: review.value, cost: { research: research.cost, review: review.cost } };
 }
 
 export async function POST(request: NextRequest) {
@@ -94,12 +103,18 @@ export async function POST(request: NextRequest) {
       throw new InputError('That job link does not look right. It should start with https://');
     }
 
-    const { research, review } = await runAI(
-      request,
-      { companyName, jobTitle, jobUrl, contactDomains: contactDomains(jobText, jobUrl) },
-      jobText
-    );
-    return NextResponse.json(assessJob({ jobText, jobUrl, research, review }));
+    const input = { companyName, jobTitle, jobUrl, contactDomains: contactDomains(jobText, jobUrl) };
+    const { needsCredit, ...free } = await runFree(request, input, jobText);
+    // A credit is only used when the free checks are gone and the person said yes.
+    if (needsCredit && body.useCredit === true) {
+      return await withCredit(request, 'Scam Check', async () => {
+        const { research, review } = await runAI(input, jobText);
+        // No research means no full check, so do not take the credit.
+        if (research.status !== 'done') throw new AIError(`${research.reason} You were not charged.`);
+        return assessJob({ jobText, jobUrl, research, review });
+      });
+    }
+    return NextResponse.json({ ...assessJob({ jobText, jobUrl, ...free }), needsCredit });
   } catch (err) {
     return errorResponse(err, 'POST /api/scam-check');
   }

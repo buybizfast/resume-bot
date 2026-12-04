@@ -35,9 +35,11 @@ interface PaywallModalProps {
   isOpen: boolean;
   onClose: () => void;
   onCreditsUpdated?: () => void;
+  /** Where Stripe sends them back to. The editor if not given. */
+  returnTo?: string;
 }
 
-export default function PaywallModal({ isOpen, onClose, onCreditsUpdated }: PaywallModalProps) {
+export default function PaywallModal({ isOpen, onClose, onCreditsUpdated, returnTo }: PaywallModalProps) {
   const { getIdToken } = useAuth();
   const [loadingTier, setLoadingTier] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -61,7 +63,7 @@ export default function PaywallModal({ isOpen, onClose, onCreditsUpdated }: Payw
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ tier: tierId }),
+        body: JSON.stringify({ tier: tierId, returnTo }),
       });
 
       const data = await res.json();
@@ -110,7 +112,7 @@ export default function PaywallModal({ isOpen, onClose, onCreditsUpdated }: Payw
             Get More Fixes
           </h2>
           <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
-            You&apos;ve used your free fix. Choose a plan to continue optimizing your resume.
+            You&apos;ve used your free fix. 1 fix covers a resume rewrite, cover letter, optimize suggestions, full scam check or Build Your Name plan.
           </p>
         </div>
 

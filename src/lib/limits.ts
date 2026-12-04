@@ -26,6 +26,8 @@ export const LIMITS = {
   anonymousFixTries: { name: 'anon-try', max: 3, windowMs: DAY },
   tips: { name: 'tips', max: 20, windowMs: DAY },
   brandPlan: { name: 'brand', max: 2, windowMs: DAY },
+  /** Same idea as anonymousFixTries. */
+  brandPlanTries: { name: 'brand-try', max: 6, windowMs: DAY },
   /** On top of credits, so one account cannot hammer the AI service. */
   paidActions: { name: 'paid', max: 20, windowMs: HOUR },
   couponTries: { name: 'coupon', max: 10, windowMs: HOUR },

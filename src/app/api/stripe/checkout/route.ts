@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getStripe, PRICING_TIERS, isValidTier } from '@/lib/stripe';
 import { verifyAuth, handleAuthError } from '@/lib/auth-helpers';
 
+// Only our own pages, so a checkout can never send a customer somewhere else.
+const RETURN_PAGES = ['/editor', '/scam-check', '/brand'];
+
 export async function POST(request: NextRequest) {
   try {
     const { uid, email } = await verifyAuth(request);
@@ -23,6 +26,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const page = RETURN_PAGES.includes(body.returnTo) ? body.returnTo : '/editor';
     const origin = request.headers.get('origin') || 'http://localhost:3000';
 
     const session = await getStripe().checkout.sessions.create({
@@ -40,8 +44,8 @@ export async function POST(request: NextRequest) {
         tier,
         fixesCount: String(tierConfig.fixes),
       },
-      success_url: `${origin}/editor?payment=success`,
-      cancel_url: `${origin}/editor?payment=cancelled`,
+      success_url: `${origin}${page}?payment=success`,
+      cancel_url: `${origin}${page}?payment=cancelled`,
     });
 
     return NextResponse.json({ url: session.url });

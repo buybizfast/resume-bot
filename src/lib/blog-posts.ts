@@ -61,7 +61,7 @@ export const blogPosts: BlogPost[] = [
 </ol>
 
 <h2>Is There a Free Tool to Check If a Job Is Legitimate?</h2>
-<p><strong>Yes: Resume Bot's free <a href="/scam-check">job scam checker</a> analyzes any job posting for red flags in seconds, using AI to cross-reference company legitimacy, email domains, and known scam patterns.</strong> No account required. Paste the job description and get an instant risk score with a breakdown of specific warning signs found.</p>
+<p><strong>Yes: Resume Bot's free <a href="/scam-check">job scam checker</a> analyzes any job posting for red flags in seconds, using AI to cross-reference company legitimacy, email domains, and known scam patterns.</strong> You get free full checks every day with no account. Paste the job description and get an instant risk score with a breakdown of specific warning signs found.</p>
     `,
     schemas: [
       {
@@ -104,7 +104,7 @@ export const blogPosts: BlogPost[] = [
               name: 'Is there a free tool to check if a job posting is legitimate?',
               acceptedAnswer: {
                 '@type': 'Answer',
-                text: 'Yes: Resume Bot\'s free job scam checker analyzes any job posting for red flags in seconds, using AI to cross-reference company legitimacy, email domains, and known scam patterns. No account required.',
+                text: 'Yes: Resume Bot\'s free job scam checker analyzes any job posting for red flags in seconds, using AI to cross-reference company legitimacy, email domains, and known scam patterns. You get free full checks every day with no account.',
               },
             },
           ],

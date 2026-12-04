@@ -3,7 +3,7 @@ import { NextRequest } from 'next/server';
 import { GOOD, RESUME } from './fixtures/resume';
 import { htmlToText } from '@/lib/html-text';
 
-const ai = vi.hoisted(() => ({ answers: [] as string[], prompts: [] as string[], searchCaps: [] as number[] }));
+const ai = vi.hoisted(() => ({ answers: [] as string[], prompts: [] as string[], searchCaps: [] as number[], searchResults: [] as { title: string; url: string }[] }));
 const auth = vi.hoisted(() => ({ deduct: vi.fn(), credit: { canFix: true, fixType: 'paid' } }));
 
 vi.mock('@/lib/ai', async (original) => {
@@ -12,7 +12,7 @@ vi.mock('@/lib/ai', async (original) => {
     ai.prompts.push(prompt);
     const text = ai.answers.shift();
     if (text === undefined) throw new real.AIError('down');
-    return { text, searchResults: [], searchesOk: 0, searchesFailed: 0, costUsd: 0.01 };
+    return { text, searchResults: ai.searchResults, searchesOk: ai.searchResults.length * 2, searchesFailed: 0, costUsd: 0.01 };
   };
   return {
     ...real,
@@ -58,6 +58,7 @@ beforeEach(() => {
   ai.answers = [];
   ai.prompts = [];
   ai.searchCaps = [];
+  ai.searchResults = [];
   auth.deduct.mockReset();
   auth.credit = { canFix: true, fixType: 'paid' };
   delete process.env.AI_FREE_DAILY_BUDGET_USD;
@@ -145,6 +146,28 @@ describe('scam-check', () => {
     expect(res.status).toBe(200);
     expect(ai.searchCaps).toEqual([]);
   });
+  it('asks before using a credit, and only when the free checks are gone', async () => {
+    await scam(post({ ...body, useCredit: true }, signedIn));
+    expect(auth.deduct).not.toHaveBeenCalled(); // a free one was left
+    process.env.AI_FREE_DAILY_BUDGET_USD = '0.1';
+    expect((await (await scam(post(body, signedIn))).json()).needsCredit).toBe(true);
+    expect(auth.deduct).not.toHaveBeenCalled(); // nobody said yes
+    ai.answers = ['RESEARCH_START\n{"official_domain":null,"summary":"Nothing found.","findings":[]}\nRESEARCH_END', 'x'];
+    ai.searchResults = [{ title: 'Other', url: 'https://example.com/' }];
+    const res = await scam(post({ ...body, useCredit: true }, signedIn));
+    expect(res.status).toBe(200);
+    expect((await res.json()).research.status).toBe('done');
+    expect(auth.deduct).toHaveBeenCalledTimes(1);
+  });
+  it('keeps the credit when research fails, and needs sign-in and a credit', async () => {
+    process.env.AI_FREE_DAILY_BUDGET_USD = '0.1';
+    const paid = { ...body, useCredit: true };
+    expect((await scam(post(paid, signedIn))).status).toBe(503);
+    expect((await scam(post(paid))).status).toBe(401);
+    auth.credit = { canFix: false, fixType: 'none' };
+    expect((await scam(post(paid, signedIn))).status).toBe(402);
+    expect(auth.deduct).not.toHaveBeenCalled();
+  });
   it('stops free AI work when the daily budget is used up', async () => {
     process.env.AI_FREE_DAILY_BUDGET_USD = '0.1';
     await scam(post(body));
@@ -179,6 +202,22 @@ describe('brand-plan', () => {
     expect(result.about).toBe(about);
     expect(JSON.stringify(result)).not.toMatch(/900|15 years/);
     expect(result.posts).toHaveLength(3);
+  });
+  it('costs a credit after two free plans, only if they say yes', async () => {
+    ai.answers = [wrap(plan), wrap(plan), wrap(plan)];
+    for (let i = 0; i < 2; i++) expect((await brand(post({ ...body, useCredit: true }, signedIn))).status).toBe(200);
+    expect(auth.deduct).not.toHaveBeenCalled();
+    const asked = await brand(post(body, signedIn));
+    expect([asked.status, (await asked.json()).needsCredit]).toEqual([429, true]);
+    expect((await brand(post({ ...body, useCredit: true }))).status).toBe(401);
+    expect((await brand(post({ ...body, useCredit: true }, signedIn))).status).toBe(200);
+    expect(auth.deduct).toHaveBeenCalledTimes(1);
+  });
+  it('gives the free plan back when ours fails, and never charges for a failure', async () => {
+    for (let i = 0; i < 3; i++) expect((await brand(post(body, signedIn))).status).toBe(503);
+    process.env.AI_FREE_DAILY_BUDGET_USD = '0.001';
+    expect((await brand(post({ ...body, useCredit: true }, signedIn))).status).toBe(503);
+    expect(auth.deduct).not.toHaveBeenCalled();
   });
   it('refuses made-up experience in the profile', async () => {
     const fake = wrap({ ...plan, about: 'I have 15 years of experience and was a director at Walmart.' });
