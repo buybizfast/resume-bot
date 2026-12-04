@@ -19,13 +19,13 @@ export interface Limit {
 }
 
 export const LIMITS = {
-  scamResearchVisitor: { name: 'scam-visitor', max: 5, windowMs: DAY },
-  scamResearchUser: { name: 'scam-user', max: 15, windowMs: DAY },
+  scamResearchVisitor: { name: 'scam-visitor', max: 2, windowMs: DAY },
+  scamResearchUser: { name: 'scam-user', max: 5, windowMs: DAY },
   anonymousFix: { name: 'anon-fix', max: 1, windowMs: DAY },
   /** Failed tries are given back, so this caps how often one visitor can make us pay for them. */
   anonymousFixTries: { name: 'anon-try', max: 3, windowMs: DAY },
   tips: { name: 'tips', max: 20, windowMs: DAY },
-  brandPlan: { name: 'brand', max: 5, windowMs: DAY },
+  brandPlan: { name: 'brand', max: 2, windowMs: DAY },
   /** On top of credits, so one account cannot hammer the AI service. */
   paidActions: { name: 'paid', max: 20, windowMs: HOUR },
   couponTries: { name: 'coupon', max: 10, windowMs: HOUR },
@@ -41,7 +41,7 @@ export const LOCAL_LIMITS = {
 /** Daily ceiling for AI work given away free. Paid work is limited by credits. */
 function freeBudgetUsd(): number {
   const n = Number(process.env.AI_FREE_DAILY_BUDGET_USD);
-  return Number.isFinite(n) && n > 0 ? n : 10;
+  return Number.isFinite(n) && n > 0 ? n : 3;
 }
 
 export class LimitsUnavailableError extends Error {

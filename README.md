@@ -49,11 +49,11 @@ Estimates from list prices on December 4, 2026, except where noted. Two real sca
 
 | Action | Estimated cost | Limit |
 | --- | --- | --- |
-| Scam check (up to 5 searches) | $0.08 to $0.20 | 5 a day per visitor, 15 signed in. After that the wording check still runs |
+| Scam check (up to 5 searches) | $0.08 to $0.20 | 2 a day per visitor, 5 signed in. After that the wording check still runs |
 | Resume rewrite | $0.05 to $0.20 | Credits, or 1 a day per visitor |
 | Cover letter | $0.02 to $0.08 | Credits |
 | Optimize suggestions | $0.02 to $0.06 | Credits |
 | AI tips | under $0.01 | 20 a day per visitor |
-| Build Your Name plan | under $0.01 | 5 a day per visitor |
+| Build Your Name plan | under $0.01 | 2 a day per visitor |
 
-Free AI work also stops at `AI_FREE_DAILY_BUDGET_USD` a day (default 10). Credits are never blocked by it. Counters use the Firestore collection `usageLimits`; add a TTL policy on `expiresAt` to clear old ones. `firestore.rules` matches the live database rules (published December 4, 2026). Changes there must be published in the Firebase console.
+Free AI work also stops at `AI_FREE_DAILY_BUDGET_USD` a day (default 3, about 23 scam checks). Credits are never blocked by it. Counters use the Firestore collection `usageLimits`; add a TTL policy on `expiresAt` to clear old ones. `firestore.rules` matches the live database rules (published December 4, 2026). Changes there must be published in the Firebase console.
