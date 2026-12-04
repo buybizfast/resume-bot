@@ -1,4 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { errorResponse, MAX, readJson, text, tooMany } from '@/lib/api-input';
+import { htmlToText } from '@/lib/html-text';
+import { clientIp, consumeLocal, LOCAL_LIMITS } from '@/lib/limits';
+import { checkUrl, fetchPublicPage, UnsafeUrlError } from '@/lib/safe-fetch';
+
+export const maxDuration = 45;
 
 // Sites known to block automated fetching via Cloudflare or similar.
 // We short-circuit with a helpful message instead of failing opaquely.
@@ -39,128 +45,62 @@ function isChallengePage(text: string): boolean {
   );
 }
 
-async function fetchViaJina(url: string): Promise<string> {
-  const response = await fetch(`https://r.jina.ai/${url}`, {
-    headers: { 'Accept': 'text/plain' },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Jina Reader failed: ${response.status}`);
-  }
-
-  const text = (await response.text()).trim();
-  if (text.length < 100) {
-    throw new Error('Jina Reader returned insufficient content.');
-  }
-  if (isChallengePage(text)) {
-    throw new Error('Target site returned an anti-bot challenge page.');
-  }
-  return text;
+function usable(page: string): string {
+  const content = page.trim();
+  if (content.length < 100) throw new Error('Not enough text on the page');
+  if (isChallengePage(content)) throw new Error('Got an anti-bot page');
+  return content.slice(0, MAX.jobText);
 }
 
 async function fetchUrlDirectly(url: string): Promise<string> {
-  const response = await fetch(url, {
+  const html = await fetchPublicPage(url, {
     headers: {
       'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
       'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
       'Accept-Language': 'en-US,en;q=0.5',
     },
   });
+  return usable(htmlToText(html));
+}
 
-  if (!response.ok) {
-    throw new Error(`Direct fetch failed: ${response.status}`);
-  }
-
-  const html = await response.text();
-
-  // Strip scripts, styles, and HTML tags; collapse whitespace
-  const text = html
-    .replace(/<script[\s\S]*?<\/script>/gi, '')
-    .replace(/<style[\s\S]*?<\/style>/gi, '')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/\s{3,}/g, '\n\n')
-    .trim();
-
-  if (text.length < 100) {
-    throw new Error('Page returned insufficient content — it may require JavaScript or block automated access.');
-  }
-  if (isChallengePage(text)) {
-    throw new Error('Target site returned an anti-bot challenge page.');
-  }
-
-  return text;
+/** Fallback for pages that need JavaScript. Jina Reader is an outside service that opens the link for us. */
+async function fetchViaJina(url: string): Promise<string> {
+  return usable(await fetchPublicPage(`https://r.jina.ai/${url}`, { headers: { Accept: 'text/plain' }, timeoutMs: 25_000 }));
 }
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-
-    if (!body.url || typeof body.url !== 'string') {
-      return NextResponse.json(
-        { error: 'Missing or invalid "url" field. Expected a non-empty string.' },
-        { status: 400 }
-      );
+    if (!(await consumeLocal(LOCAL_LIMITS.extractUrl, clientIp(request)))) {
+      return tooMany('That is a lot of links in one hour. Please paste the job description instead.');
     }
-
-    // Basic URL validation
+    const body = await readJson(request, 10_000);
+    const url = text(body, 'url', 'Job link', MAX.url);
     try {
-      new URL(body.url);
-    } catch {
-      return NextResponse.json(
-        { error: 'Invalid URL format. Please provide a valid URL including the protocol (e.g. https://).' },
-        { status: 400 }
-      );
-    }
-
-    // Short-circuit for known anti-bot sites — no scraper reliably bypasses these,
-    // so give the user actionable guidance instead of wasting time and returning garbage.
-    const blockedHost = isBlockedHost(body.url);
-    if (blockedHost) {
-      return NextResponse.json(
-        { error: new BlockedSiteError(blockedHost).message },
-        { status: 422 }
-      );
-    }
-
-    // Fallback chain: direct fetch → Jina Reader
-    let content: string | undefined;
-    const errors: string[] = [];
-
-    try {
-      content = await fetchUrlDirectly(body.url);
+      checkUrl(url);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      errors.push(msg);
-      console.warn('[POST /api/extract-url] Direct fetch failed:', msg);
+      return NextResponse.json({ error: (err as Error).message }, { status: 400 });
     }
 
-    if (!content) {
+    // No scraper reliably gets into these, so say so right away.
+    const blockedHost = isBlockedHost(url);
+    if (blockedHost) {
+      return NextResponse.json({ error: new BlockedSiteError(blockedHost).message }, { status: 422 });
+    }
+
+    for (const fetcher of [fetchUrlDirectly, fetchViaJina]) {
       try {
-        content = await fetchViaJina(body.url);
+        return NextResponse.json({ content: await fetcher(url) });
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        errors.push(msg);
-        console.warn('[POST /api/extract-url] Jina Reader failed:', msg);
+        console.warn(`[POST /api/extract-url] ${fetcher.name} failed:`, err instanceof Error ? err.message : err);
+        // Never hand a link that points somewhere private to the fallback.
+        if (err instanceof UnsafeUrlError) return NextResponse.json({ error: err.message }, { status: 400 });
       }
     }
-
-    if (!content) {
-      throw new Error(errors.join('; '));
-    }
-
-    return NextResponse.json({ content });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unknown error extracting URL content';
-    console.error('[POST /api/extract-url]', message);
     return NextResponse.json(
-      { error: `Could not extract job description from this URL. Try copying and pasting the job description text directly instead. (${message})` },
-      { status: 500 }
+      { error: 'We could not read the job description from that link. Please copy the text and paste it in instead.' },
+      { status: 422 }
     );
+  } catch (err) {
+    return errorResponse(err, 'POST /api/extract-url');
   }
 }

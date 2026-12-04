@@ -366,7 +366,7 @@ export default function DashboardPage() {
                 Create Your First Resume
               </h3>
               <p className="mb-6 max-w-md text-sm text-[var(--text-secondary)]">
-                Choose a professional template or import your existing resume. Our AI will help you optimize it for ATS systems.
+                Choose a professional template or import your existing resume. We will show you how it lines up with each job.
               </p>
               <button
                 type="button"
@@ -475,7 +475,28 @@ export default function DashboardPage() {
           <h2 className="mb-5 font-[family-name:var(--font-display)] text-xl text-[var(--text-primary)]">
             Quick Actions
           </h2>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <button
+              type="button"
+              onClick={() => router.push('/brand')}
+              className="group flex items-start gap-4 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-5 text-left shadow-[var(--shadow-sm)] transition-all hover:-translate-y-0.5 hover:shadow-[var(--shadow-md)]"
+            >
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-light)] transition-colors group-hover:bg-[var(--accent-subtle)]">
+                <svg className="h-5 w-5 text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 11l18-7v16L3 13v-2z" />
+                  <path d="M7 14v5a2 2 0 002 2h1a2 2 0 002-2v-3.5" />
+                </svg>
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                  Build Your Name
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--text-tertiary)]">
+                  Get known in your industry on LinkedIn, Instagram and more, so you are not only waiting on employers.
+                </p>
+              </div>
+            </button>
+
             <button
               type="button"
               onClick={() => router.push('/scam-check')}
@@ -491,7 +512,7 @@ export default function DashboardPage() {
                   Check a Job for Scams
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-[var(--text-tertiary)]">
-                  Verify if a job posting is legitimate before applying. Our AI analyzes red flags and company credibility.
+                  Look for scam signs before you apply, with sources you can open.
                 </p>
               </div>
             </button>

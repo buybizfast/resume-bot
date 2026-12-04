@@ -80,7 +80,7 @@ export default function ScoreGauge({ score, size = 120 }: ScoreGaugeProps) {
             fill: 'var(--text-tertiary)',
           }}
         >
-          ATS Score
+          Match score
         </text>
       </svg>
     </div>

@@ -16,8 +16,8 @@ export default function LandingPage() {
           <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
         </svg>
       ),
-      title: 'ATS Resume Scorer',
-      desc: 'Paste any job description and get an instant match score, keyword gaps, and rewrite suggestions tailored to that exact role.',
+      title: 'Resume Match Score',
+      desc: 'Paste any job description and see how your resume lines up, what each point is based on, and what to fix.',
       badge: '1 free scan',
       badgeStyle: { background: '#FDF6E7', color: '#C4952C', border: '1px solid #F5E6C4' },
       href: '/dashboard',
@@ -33,7 +33,7 @@ export default function LandingPage() {
         </svg>
       ),
       title: 'Cover Letter Generator',
-      desc: 'Get a tailored cover letter from your resume and the job description in under 60 seconds. Professional or conversational tone.',
+      desc: 'Get a letter written from your real experience for the job you want. We check it for anything your resume does not say.',
       badge: '1 free letter',
       badgeStyle: { background: '#FDF6E7', color: '#C4952C', border: '1px solid #F5E6C4' },
       href: '/cover-letter',
@@ -47,11 +47,25 @@ export default function LandingPage() {
         </svg>
       ),
       title: 'Job Scam Detector',
-      desc: 'AI analyzes any job posting for red flags: fake domains, payment requests, urgency tactics. Always free, no login needed.',
+      desc: 'Check a posting for payment requests, fake addresses and other scam signs, with sources you can open. Always free, no login needed.',
       badge: 'Always free',
       badgeStyle: { background: '#E8F5F0', color: '#0B7A5E', border: '1px solid #D0EDE4' },
       href: '/scam-check',
       cta: 'Check a posting',
+    },
+    {
+      icon: (
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 11l18-7v16L3 13v-2z" />
+          <path d="M7 14v5a2 2 0 002 2h1a2 2 0 002-2v-3.5" />
+        </svg>
+      ),
+      title: 'Build Your Name',
+      desc: 'Become someone people in your industry look for. Get a profile, post ideas and a plan for LinkedIn, Instagram and more.',
+      badge: 'Free',
+      badgeStyle: { background: '#E8F5F0', color: '#0B7A5E', border: '1px solid #D0EDE4' },
+      href: '/brand',
+      cta: 'Make my plan',
     },
   ];
 
@@ -131,7 +145,7 @@ export default function LandingPage() {
             </div>
 
             <div className={`${mounted ? 'fade-up d5' : 'opacity-0'}`} style={{ display: 'flex', gap: 36, flexWrap: 'wrap' }}>
-              {[{ value: '100%', label: 'Free to start' }, { value: '3', label: 'AI-powered tools' }, { value: '$0', label: 'Credit card needed' }].map(({ value, label }) => (
+              {[{ value: '100%', label: 'Free to start' }, { value: '4', label: 'AI-powered tools' }, { value: '$0', label: 'Credit card needed' }].map(({ value, label }) => (
                 <div key={label}>
                   <div className="font-[family-name:var(--font-mono)] text-2xl font-medium text-[var(--accent)]">{value}</div>
                   <div className="mt-0.5 text-xs text-[var(--text-muted)]">{label}</div>
@@ -165,16 +179,16 @@ export default function LandingPage() {
       {/* Features */}
       <section className="mx-auto max-w-6xl px-6 py-20">
         <div className="mb-14 text-center">
-          <div className="mb-3 font-[family-name:var(--font-mono)] text-[11px] uppercase tracking-[0.15em] text-[var(--accent)]">Three Tools. One Bot.</div>
+          <div className="mb-3 font-[family-name:var(--font-mono)] text-[11px] uppercase tracking-[0.15em] text-[var(--accent)]">Four Tools. One Bot.</div>
           <h2 className="font-[family-name:var(--font-display)] text-[var(--text-primary)]" style={{ fontSize: 'clamp(26px, 3.5vw, 40px)' }}>
             Everything you need to job search smarter
           </h2>
           <p className="mx-auto mt-3 max-w-lg text-sm leading-relaxed text-[var(--text-secondary)]">
-            Stop sending resumes into the void. Get real feedback, real letters, and real protection from scams.
+            Stop sending resumes into the void. Get honest feedback, letters based on your real experience, and help spotting scams.
           </p>
         </div>
 
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {features.map((f) => (
             <Link key={f.title} href={f.href} className="feat-card group flex flex-col rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-[var(--shadow-paper)] transition-all" style={{ textDecoration: 'none' }}>
               <div className="mb-5 flex items-center justify-between">
@@ -204,14 +218,14 @@ export default function LandingPage() {
           <div className="mb-12 text-center">
             <div className="mb-3 font-[family-name:var(--font-mono)] text-[11px] uppercase tracking-[0.15em] text-[var(--accent)]">Simple Process</div>
             <h2 className="font-[family-name:var(--font-display)] text-[var(--text-primary)]" style={{ fontSize: 'clamp(24px, 3vw, 36px)' }}>
-              From resume to interviews in three steps
+              Three simple steps
             </h2>
           </div>
           <div className="grid gap-2 sm:grid-cols-3">
             {[
               { step: '01', title: 'Upload your resume', body: 'Import a PDF, DOCX, paste your content, or pick a template. We extract everything automatically.' },
               { step: '02', title: 'Paste the job description', body: 'Add the job posting URL or paste the description. Our AI maps your resume to the role in real time.' },
-              { step: '03', title: 'Optimize and apply', body: 'Get your ATS score, apply keyword suggestions, generate a cover letter, and submit with confidence.' },
+              { step: '03', title: 'Optimize and apply', body: 'See your match score, fix what is missing, write a cover letter, and start building a name in your field.' },
             ].map((item, i) => (
               <div key={item.step} className="relative rounded-lg p-7">
                 {i < 2 && (
@@ -244,7 +258,7 @@ export default function LandingPage() {
             </Link>
           </div>
 
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {blogPosts.map((post) => (
               <Link key={post.slug} href={`/blog/${post.slug}`} className="blog-card flex flex-col rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--shadow-paper)]" style={{ textDecoration: 'none' }}>
                 <div className="mb-3 flex items-center gap-2">
@@ -270,7 +284,7 @@ export default function LandingPage() {
             <em className="text-[var(--accent)]">than you think.</em>
           </h2>
           <p className="mx-auto mb-10 max-w-sm text-sm leading-relaxed text-[var(--text-secondary)]">
-            One free ATS score. One free cover letter. Zero credit cards required.
+            Free match score. One free AI rewrite or cover letter. Zero credit cards required.
           </p>
           <Link href="/dashboard" className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-8 py-4 text-base font-semibold text-white shadow-sm transition-all hover:bg-[var(--accent-hover)] hover:shadow-md">
             Get Started Free
@@ -286,8 +300,8 @@ export default function LandingPage() {
             <span className="font-[family-name:var(--font-display)] text-sm text-[var(--text-primary)]">Resume Bot</span>
             <a href="https://www.rebrandmint.com/" target="_blank" rel="noopener noreferrer" className="font-[family-name:var(--font-mono)] text-[10px] text-[var(--text-muted)] transition-colors hover:text-[var(--accent)]">by JacqBots</a>
           </div>
-          <div className="flex gap-6">
-            {[{ label: 'Dashboard', href: '/dashboard' }, { label: 'Scam Check', href: '/scam-check' }, { label: 'Cover Letter', href: '/cover-letter' }, { label: 'Blog', href: '/blog' }].map(({ label, href }) => (
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
+            {[{ label: 'Dashboard', href: '/dashboard' }, { label: 'Scam Check', href: '/scam-check' }, { label: 'Cover Letter', href: '/cover-letter' }, { label: 'Build Your Name', href: '/brand' }, { label: 'Blog', href: '/blog' }].map(({ label, href }) => (
               <Link key={label} href={href} className="text-xs text-[var(--text-muted)] transition-colors hover:text-[var(--text-secondary)]">{label}</Link>
             ))}
           </div>

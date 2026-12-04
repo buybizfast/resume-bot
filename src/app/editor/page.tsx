@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { useResumeStore } from '@/hooks/useResumeStore';
 import { useAuth } from '@/hooks/useAuth';
 import { useATSScore } from '@/hooks/useATSScore';
+import { htmlToText } from '@/lib/html-text';
 import JobDescriptionInput from '@/components/job/JobDescriptionInput';
 import ResumeEditor from '@/components/editor/ResumeEditor';
 import ResumeUpload from '@/components/editor/ResumeUpload';
@@ -135,10 +136,7 @@ function EditorPageContent() {
   // Handle AI resume fix - receives new HTML from the fixer
   const handleResumeFix = useCallback(
     (newHTML: string) => {
-      const tempDiv = document.createElement('div');
-      tempDiv.innerHTML = newHTML;
-      const plainText = tempDiv.textContent || tempDiv.innerText || '';
-      updateResumeContent(newHTML, plainText);
+      updateResumeContent(newHTML, htmlToText(newHTML));
       setEditorKey((k) => k + 1);
     },
     [updateResumeContent]
@@ -198,10 +196,10 @@ function EditorPageContent() {
     }
   }, [user]);
 
-  const handleExport = useCallback(() => {
+  const handleExport = useCallback((skipTips = false) => {
     if (!activeResume) return;
-    // Gate: must reach 85% ATS score when a job description is active
-    if (score !== null && score.totalScore < 85) {
+    // Offer tips first when the score is low. It is their resume, so never block the download.
+    if (!skipTips && score !== null && score.totalScore < 60) {
       setShowScoreGate(true);
       return;
     }
@@ -287,7 +285,7 @@ function EditorPageContent() {
           </button>
           <button
             type="button"
-            onClick={handleExport}
+            onClick={() => handleExport()}
             className="flex items-center gap-1.5 rounded-md bg-[var(--accent)] px-2 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[var(--accent-hover)] sm:px-3"
           >
             <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -320,7 +318,7 @@ function EditorPageContent() {
         {([
           { key: 'job' as const, label: 'Job', icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2' },
           { key: 'editor' as const, label: 'Resume', icon: 'M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z' },
-          { key: 'score' as const, label: 'ATS Score', icon: 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z' },
+          { key: 'score' as const, label: 'Match Score', icon: 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z' },
         ]).map((tab) => (
           <button
             key={tab.key}
@@ -364,7 +362,7 @@ function EditorPageContent() {
         </div>
       )}
 
-      {/* Score Gate Modal — shown when score < 100% */}
+      {/* Tips before download, shown when the score is low */}
       {showScoreGate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-sm rounded-xl bg-[var(--surface)] p-6 shadow-2xl">
@@ -380,12 +378,12 @@ function EditorPageContent() {
                 <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12" /></svg>
               </button>
             </div>
-            <h2 className="mb-2 text-lg font-bold text-[var(--text-primary)]">Almost there!</h2>
+            <h2 className="mb-2 text-lg font-bold text-[var(--text-primary)]">Want to improve it first?</h2>
             <p className="mb-1 text-sm text-[var(--text-secondary)]">
-              Your resume is at <span className="font-bold text-[var(--gold)]">{score?.totalScore ?? 0}%</span>. Reach <span className="font-bold text-[var(--accent)]">85%</span> to unlock the export.
+              Your resume scores <span className="font-bold text-[var(--gold)]">{score?.totalScore ?? 0} out of 100</span> for this job on our checklist.
             </p>
             <p className="mb-5 text-xs text-[var(--text-tertiary)]">
-              Use the &ldquo;Fix My Resume&rdquo; button in the ATS Score panel to improve your score.
+              The score panel shows what each point is based on. If the missing skills are not yours, a low score may just mean this job is a stretch.
             </p>
             <button
               type="button"
@@ -395,17 +393,24 @@ function EditorPageContent() {
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z" />
               </svg>
-              Fix My Resume Now
+              See what to improve
+            </button>
+            <button
+              type="button"
+              onClick={() => { setShowScoreGate(false); handleExport(true); }}
+              className="mt-2 w-full rounded-lg border border-[var(--border)] px-4 py-2.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--background)]"
+            >
+              Download it as is
             </button>
           </div>
         </div>
       )}
 
-      {/* Login Modal — shown after reaching 100% */}
+      {/* Login modal for downloads */}
       <LoginModal
         isOpen={showLoginModal}
         onClose={() => setShowLoginModal(false)}
-        message="Sign in to download your optimized resume"
+        message="Sign in to download your resume"
       />
 
       {/* ─── MOBILE LAYOUT ─── */}
@@ -490,7 +495,7 @@ function EditorPageContent() {
           <div className="flex w-[350px] shrink-0 flex-col border-l border-[var(--border)] bg-[var(--surface)]">
             <div className="border-b border-[var(--border)] px-4 py-2.5">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
-                ATS Analysis
+                Match Score
               </h2>
             </div>
             <div className="flex-1 overflow-hidden">

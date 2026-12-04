@@ -1,152 +1,106 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { generateWithWebSearch, isAIConfigured, AI_NOT_CONFIGURED_ERROR, WebSearchUnavailableError } from '@/lib/ai';
+import { AIError, generateText, generateWithWebSearch, isAIConfigured, MODELS } from '@/lib/ai';
+import { EXPECTED_COST_USD, MAX_SCAM_SEARCHES } from '@/lib/ai-costs';
+import { errorResponse, InputError, MAX, readJson, text, tooMany } from '@/lib/api-input';
+import { verifyAuth } from '@/lib/auth-helpers';
+import { clientIp, consume, consumeLocal, LIMITS, LOCAL_LIMITS, refund, reserveFreeBudget } from '@/lib/limits';
+import { buildReviewPrompt, NO_REVIEW, parseReview, type PostingReview } from '@/lib/scam/posting-review';
+import { buildResearchPrompt, hostOf, parseResearch, unavailableResearch, type Research, type ResearchInput } from '@/lib/scam/research';
+import { assessJob, contactDomains } from '@/lib/scam/verdict';
 
-interface LocalAnalysis {
-  redFlags: string[];
-  riskScore: number;
+export const maxDuration = 150;
+
+/** Signed-in people get a higher limit. A bad token just counts as a visitor. */
+async function whoIsAsking(request: NextRequest) {
+  if (request.headers.get('authorization')) {
+    try {
+      const { uid } = await verifyAuth(request);
+      return { limit: LIMITS.scamResearchUser, who: uid };
+    } catch {
+      // treat as a visitor
+    }
+  }
+  return { limit: LIMITS.scamResearchVisitor, who: clientIp(request) };
 }
 
-const FREE_EMAIL_DOMAINS = [
-  'gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'aol.com',
-  'mail.com', 'protonmail.com', 'zoho.com', 'yandex.com', 'icloud.com',
-];
+async function runAI(
+  request: NextRequest,
+  input: ResearchInput,
+  jobText: string
+): Promise<{ research: Research; review: PostingReview }> {
+  const skip = (reason: string) => ({ research: unavailableResearch(reason), review: NO_REVIEW });
+  if (!isAIConfigured()) return skip('Online research is not available right now.');
 
-const PAYMENT_KEYWORDS = [
-  'pay', 'fee', 'deposit', 'wire transfer', 'money order', 'western union',
-  'gift card', 'prepaid card', 'bitcoin', 'cryptocurrency', 'upfront cost',
-  'processing fee', 'registration fee', 'training fee',
-];
-
-const URGENCY_KEYWORDS = [
-  'act now', 'limited time', 'immediate hire', 'urgent', 'don\'t miss',
-  'expires soon', 'today only', 'right away', 'immediately available',
-  'respond immediately', 'asap',
-];
-
-const TOO_GOOD_PATTERNS = [
-  /\$\d{2,3},?\d{3}\s*per\s*month/i,
-  /\$\d{4,}\s*per\s*(week|day)/i,
-  /no\s*experience\s*(needed|required|necessary)/i,
-  /work\s*from\s*home.*\$\d{3,}/i,
-  /guaranteed\s*(income|salary|earnings)/i,
-  /unlimited\s*(earning|income)/i,
-  /make\s*\$\d{4,}\s*(a|per)\s*(week|day)/i,
-];
-
-function analyzeJobText(jobText: string): LocalAnalysis {
-  const redFlags: string[] = [];
-  const lowerText = jobText.toLowerCase();
-
-  // Check for free email domains in the text
-  for (const domain of FREE_EMAIL_DOMAINS) {
-    if (lowerText.includes(domain)) {
-      redFlags.push(`Uses free email domain (${domain}) instead of a company email address.`);
-      break; // Only flag once for email domains
+  const { limit, who } = await whoIsAsking(request);
+  let budget: Awaited<ReturnType<typeof reserveFreeBudget>>;
+  try {
+    if (!(await consume(limit, who))) {
+      return skip(`You have used your ${limit.max} full checks for today, so we did not research the company online.`);
     }
+    budget = await reserveFreeBudget(EXPECTED_COST_USD.scamCheck);
+  } catch {
+    return skip('Online research is paused for a moment. Please try again soon.');
+  }
+  if (!budget) {
+    await refund(limit, who);
+    return skip('Online research has reached its limit for today. It opens again tomorrow.');
   }
 
-  // Check for payment requests
-  const foundPaymentKeywords: string[] = [];
-  for (const keyword of PAYMENT_KEYWORDS) {
-    if (lowerText.includes(keyword)) {
-      foundPaymentKeywords.push(keyword);
-    }
-  }
-  if (foundPaymentKeywords.length > 0) {
-    redFlags.push(`Contains payment-related language: ${foundPaymentKeywords.join(', ')}. Legitimate employers do not ask candidates to pay fees.`);
-  }
+  const failed = (err: unknown) => ({
+    cost: err instanceof AIError ? err.costUsd : 0,
+    reason: err instanceof AIError ? err.message : 'Online research did not work this time.',
+  });
 
-  // Check for urgency language
-  const foundUrgencyKeywords: string[] = [];
-  for (const keyword of URGENCY_KEYWORDS) {
-    if (lowerText.includes(keyword)) {
-      foundUrgencyKeywords.push(keyword);
-    }
-  }
-  if (foundUrgencyKeywords.length > 0) {
-    redFlags.push(`Uses high-pressure urgency language: ${foundUrgencyKeywords.join(', ')}.`);
-  }
+  const [research, review] = await Promise.all([
+    generateWithWebSearch(buildResearchPrompt(input, MAX_SCAM_SEARCHES), {
+      label: 'scam-research',
+      maxSearches: MAX_SCAM_SEARCHES,
+    }).then(
+      (r) => ({
+        cost: r.costUsd,
+        // No search results means the answer came from memory, which is not research.
+        value: r.searchResults.length > 0
+          ? parseResearch(r.text, r.searchResults)
+          : unavailableResearch('Live web search did not return anything this time. Please try again in a minute.'),
+      }),
+      (err) => ({ cost: failed(err).cost, value: unavailableResearch(failed(err).reason) })
+    ),
+    jobText
+      ? generateText(buildReviewPrompt(jobText), { label: 'scam-review', model: MODELS.light, effort: 'medium', maxTokens: 6000 }).then(
+          (r) => ({ cost: r.costUsd, value: parseReview(r.text, jobText) }),
+          (err) => ({ cost: failed(err).cost, value: NO_REVIEW })
+        )
+      : { cost: 0, value: NO_REVIEW },
+  ]);
 
-  // Check for too-good-to-be-true patterns
-  for (const pattern of TOO_GOOD_PATTERNS) {
-    if (pattern.test(jobText)) {
-      redFlags.push('Contains potentially unrealistic salary or benefit claims.');
-      break;
-    }
-  }
-
-  // Check for vague descriptions
-  const hasSpecificRequirements =
-    lowerText.includes('years of experience') ||
-    lowerText.includes('bachelor') ||
-    lowerText.includes('master') ||
-    lowerText.includes('degree') ||
-    lowerText.includes('certification') ||
-    lowerText.includes('proficient in') ||
-    lowerText.includes('experience with') ||
-    lowerText.includes('knowledge of') ||
-    lowerText.includes('skills in');
-
-  if (!hasSpecificRequirements && jobText.length > 100) {
-    redFlags.push('Job description lacks specific requirements, qualifications, or skills -- a common trait of scam postings.');
-  }
-
-  // Calculate risk score: 0 = safe, 100 = very risky
-  const maxFlags = 5;
-  const riskScore = Math.min(100, Math.round((redFlags.length / maxFlags) * 100));
-
-  return { redFlags, riskScore };
+  await budget.settle(research.cost + review.cost);
+  // Give the check back only if it cost us next to nothing, so failures cannot be farmed.
+  if (research.value.status !== 'done' && research.cost < 0.01) await refund(limit, who);
+  return { research: research.value, review: review.value };
 }
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-
-    if (!body.companyName || typeof body.companyName !== 'string') {
-      return NextResponse.json(
-        { error: 'Missing or invalid "companyName" field. Expected a non-empty string.' },
-        { status: 400 }
-      );
+    if (!(await consumeLocal(LOCAL_LIMITS.scamCheck, clientIp(request)))) {
+      return tooMany('That is a lot of checks in one hour. Please try again a bit later.');
     }
 
-    if (!isAIConfigured()) {
-      return NextResponse.json(
-        { error: AI_NOT_CONFIGURED_ERROR },
-        { status: 500 }
-      );
+    const body = await readJson(request);
+    const companyName = text(body, 'companyName', 'Company name', MAX.company);
+    const jobTitle = text(body, 'jobTitle', 'Job title', MAX.jobTitle, false);
+    const jobUrl = text(body, 'jobUrl', 'Job link', MAX.url, false);
+    const jobText = text(body, 'jobText', 'Job description', MAX.jobText, false);
+    if (jobUrl && !hostOf(jobUrl)) {
+      throw new InputError('That job link does not look right. It should start with https://');
     }
 
-    // Run local heuristics on job text if provided
-    let localAnalysis: LocalAnalysis = { redFlags: [], riskScore: 0 };
-    if (body.jobText && typeof body.jobText === 'string' && body.jobText.trim().length > 0) {
-      localAnalysis = analyzeJobText(body.jobText);
-    }
-
-    // Build the Perplexity query for online verification
-    let queryParts = `Is ${body.companyName} a legitimate employer?`;
-    if (body.jobTitle && typeof body.jobTitle === 'string') {
-      queryParts += ` They are advertising a ${body.jobTitle} position.`;
-    }
-    if (body.jobUrl && typeof body.jobUrl === 'string') {
-      queryParts += ` Job posting URL: ${body.jobUrl}.`;
-    }
-
-    const query = `${queryParts} Research the following: 1) Does the company have a BBB profile? What rating? 2) Does it have a Glassdoor presence with employee reviews? 3) Does it have a verified LinkedIn company page? 4) Are there any reported scam complaints about this company? 5) How old is the company's website domain? 6) Are there legitimate news articles about this company? Be efficient: one well-chosen search per question is usually enough. Provide a factual assessment of the company's legitimacy with sources.`;
-
-    // Six questions are searched in one parallel batch; headroom lets a failed search retry.
-    let aiAnalysis: string;
-    try {
-      aiAnalysis = await generateWithWebSearch(query, { maxSearches: 10 });
-    } catch (err) {
-      if (!(err instanceof WebSearchUnavailableError)) throw err;
-      // Still return the local red-flag analysis; it does not depend on the web.
-      aiAnalysis = `${err.message} The red-flag check above was still run on the posting text.`;
-    }
-
-    return NextResponse.json({ localAnalysis, aiAnalysis });
+    const { research, review } = await runAI(
+      request,
+      { companyName, jobTitle, jobUrl, contactDomains: contactDomains(jobText, jobUrl) },
+      jobText
+    );
+    return NextResponse.json(assessJob({ jobText, jobUrl, research, review }));
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unknown error during scam check';
-    console.error('[POST /api/scam-check]', message);
-    return NextResponse.json({ error: message }, { status: 500 });
+    return errorResponse(err, 'POST /api/scam-check');
   }
 }

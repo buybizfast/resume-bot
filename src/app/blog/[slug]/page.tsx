@@ -131,7 +131,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
               Put this into practice with Resume Bot
             </h2>
             <p className="mt-2 text-sm text-[var(--text-secondary)]">
-              ATS scoring, cover letter generation, and job scam detection — free to start, no credit card required.
+              Match scores, cover letters and scam checks. Free to start, no credit card required.
             </p>
             <div className="mt-5 flex items-center gap-3 flex-wrap">
               <Link

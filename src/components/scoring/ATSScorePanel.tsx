@@ -12,55 +12,59 @@ import PaywallModal from '@/components/payments/PaywallModal';
 import LoginModal from '@/components/auth/LoginModal';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserCredits } from '@/hooks/useUserCredits';
-import type { ATSScoreResult, Suggestion } from '@/types/scoring';
+import { SCORE_DISCLAIMER } from '@/lib/ats-scorer';
+import type { ATSScoreResult, CategoryScore, Suggestion } from '@/types/scoring';
 
 interface ATSScorePanelProps {
   onResumeFix?: (newHTML: string) => void;
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
-  keywordMatch: 'Keyword Match',
-  sectionStructure: 'Section Structure',
-  formattingQuality: 'Formatting Quality',
-  experienceRelevance: 'Experience Relevance',
-  measurableImpact: 'Measurable Impact',
-  completeness: 'Completeness',
+  keywordMatch: 'Skills match',
+  experienceRelevance: 'Experience',
+  sectionStructure: 'Sections',
+  measurableImpact: 'Real numbers',
+  formattingQuality: 'Easy to read',
+  completeness: 'Contact and length',
 };
 
-function CategoryBar({
-  label,
-  score,
-  maxScore,
-}: {
-  label: string;
-  score: number;
-  maxScore: number;
-}) {
+const points = (n: number) => Math.round(n * 10) / 10;
+
+function CategoryRow({ label, category }: { label: string; category: CategoryScore }) {
+  const { score, maxScore, checks } = category;
   const percentage = maxScore > 0 ? (score / maxScore) * 100 : 0;
+  const color = percentage >= 75 ? '#0B7A5E' : percentage >= 50 ? '#C4952C' : percentage >= 25 ? '#D47B2A' : '#C23B3B';
 
   return (
-    <div className="flex items-center gap-3">
-      <span className="w-[130px] shrink-0 text-xs text-[var(--text-secondary)]">{label}</span>
-      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--background)]">
-        <div
-          className="h-full rounded-full transition-all duration-500 ease-out"
-          style={{
-            width: `${percentage}%`,
-            backgroundColor:
-              percentage >= 75
-                ? '#0B7A5E'
-                : percentage >= 50
-                  ? '#C4952C'
-                  : percentage >= 25
-                    ? '#D47B2A'
-                    : '#C23B3B',
-          }}
-        />
-      </div>
-      <span className="w-[48px] shrink-0 text-right text-xs tabular-nums text-[var(--text-tertiary)]">
-        {Math.round(score * 10) / 10}/{maxScore}
-      </span>
-    </div>
+    <details className="group rounded-md border border-[var(--border-light)] bg-[var(--surface)]">
+      <summary className="flex cursor-pointer list-none items-center gap-3 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
+        <svg className="h-3 w-3 shrink-0 text-[var(--text-muted)] transition-transform group-open:rotate-90" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <path d="M4 2l4 4-4 4" />
+        </svg>
+        <span className="w-[104px] shrink-0 text-xs text-[var(--text-secondary)]">{label}</span>
+        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--background)]">
+          <span className="block h-full rounded-full transition-all duration-500 ease-out" style={{ width: `${percentage}%`, backgroundColor: color }} />
+        </span>
+        <span className="w-[60px] shrink-0 text-right text-xs tabular-nums text-[var(--text-tertiary)]">
+          {maxScore > 0 ? `${points(score)}/${points(maxScore)}` : 'Not scored'}
+        </span>
+      </summary>
+      <ul className="space-y-2.5 border-t border-[var(--border-light)] px-3 py-2.5">
+        {checks.map((check) => (
+          <li key={check.label} className="text-xs leading-relaxed">
+            <div className="flex justify-between gap-3">
+              <span className="font-medium text-[var(--text-primary)]">{check.label}</span>
+              {check.possible > 0 && (
+                <span className="shrink-0 tabular-nums text-[var(--text-tertiary)]">
+                  {points(check.earned)} of {points(check.possible)}
+                </span>
+              )}
+            </div>
+            <p className="break-words text-[var(--text-tertiary)]">{check.evidence}</p>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -92,10 +96,10 @@ function EmptyState() {
         </svg>
       </div>
       <p className="text-sm font-medium text-[var(--text-secondary)]">
-        Paste a job description to see your ATS score
+        Paste a job description to see your match score
       </p>
       <p className="mt-1 text-xs text-[var(--text-muted)]">
-        Your resume will be scored against the job requirements
+        You will see what every point is based on
       </p>
     </div>
   );
@@ -107,14 +111,9 @@ function ScoreBreakdown({ breakdown }: { breakdown: ATSScoreResult['breakdown'] 
   >;
 
   return (
-    <div className="space-y-2.5">
-      {categories.map(([key, categoryScore]) => (
-        <CategoryBar
-          key={key}
-          label={CATEGORY_LABELS[key] ?? key}
-          score={categoryScore.score}
-          maxScore={categoryScore.maxScore}
-        />
+    <div className="space-y-1.5">
+      {categories.map(([key, category]) => (
+        <CategoryRow key={key} label={CATEGORY_LABELS[key] ?? key} category={category} />
       ))}
     </div>
   );
@@ -132,7 +131,7 @@ function FixResumeSection({
   const [showPaywallModal, setShowPaywallModal] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [isFixing, setIsFixing] = useState(false);
-  const [fixResult, setFixResult] = useState<{ changes: string[] } | null>(null);
+  const [fixResult, setFixResult] = useState<{ changes: string[]; notAdded: string[] } | null>(null);
   const [fixError, setFixError] = useState<string | null>(null);
 
   // Read localStorage directly — survives remounts from score recalculations
@@ -213,23 +212,15 @@ function FixResumeSection({
         return;
       }
 
-      // Handle 429 — IP rate limit hit (anonymous)
-      if (res.status === 429) {
-        localStorage.setItem('anonymousFixUsed', 'true');
-        setFixError('Free fix limit reached. Sign in to unlock more fixes.');
-        return;
-      }
+      const data = await res.json().catch(() => null);
 
-      if (!res.ok) {
-        const text = await res.text();
-        throw new Error(text || `Request failed: ${res.status}`);
-      }
-
-      const data = await res.json();
+      // A visitor who used their free fix. Other 429s are just "slow down".
+      if (data?.requiresSignIn) localStorage.setItem('anonymousFixUsed', 'true');
+      if (!res.ok || !data) throw new Error(data?.error || 'Something went wrong. Please try again.');
 
       if (data.revisedHTML) {
         onResumeFix(data.revisedHTML);
-        setFixResult({ changes: data.changes || ['Resume has been updated'] });
+        setFixResult({ changes: data.changes || ['Resume has been updated'], notAdded: data.notAdded || [] });
         // Mark anonymous fix as used in localStorage
         if (!user) {
           localStorage.setItem('anonymousFixUsed', 'true');
@@ -258,7 +249,7 @@ function FixResumeSection({
       </div>
 
       <p className="mb-3 text-xs text-[var(--accent)]">
-        Select the suggestions below and our AI will automatically rewrite your resume to address them. Your job history stays the same - we just improve the content.
+        Pick the suggestions to work on and our AI will reword your resume. It uses only what your resume already says, and we check the result for added jobs, skills, numbers and dates before you see it.
       </p>
 
       {/* Select/Deselect All */}
@@ -380,6 +371,14 @@ function FixResumeSection({
               </li>
             ))}
           </ul>
+          {fixResult.notAdded.length > 0 && (
+            <p className="mt-3 border-t border-[var(--border-light)] pt-2 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+              <strong>We did not add:</strong> {fixResult.notAdded.join(', ')}. The job asks for these but your resume does not show them. If you have done any, add them yourself.
+            </p>
+          )}
+          <a href="/brand" className="mt-3 block rounded-md bg-[var(--accent-light)] p-2.5 text-[11px] font-medium text-[var(--accent)] hover:underline">
+            Next: build your name, so jobs and clients can find you too
+          </a>
         </div>
       )}
 
@@ -418,6 +417,9 @@ export default function ATSScorePanel({ onResumeFix }: ATSScorePanelProps) {
             <div className="flex justify-center">
               <ScoreGauge score={score.totalScore} />
             </div>
+            {score.notes.map((note) => (
+              <p key={note} className="rounded-md bg-[var(--gold-light)] p-3 text-xs leading-relaxed text-[var(--text-secondary)]">{note}</p>
+            ))}
 
             {/* FIX MY RESUME - The proactive section */}
             {onResumeFix && score.suggestions.length > 0 && (
@@ -430,9 +432,10 @@ export default function ATSScorePanel({ onResumeFix }: ATSScorePanelProps) {
             {/* Score Breakdown */}
             <div>
               <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
-                Score Breakdown
+                Where your points come from
               </h3>
               <ScoreBreakdown breakdown={score.breakdown} />
+              <p className="mt-3 text-[11px] leading-relaxed text-[var(--text-muted)]">{SCORE_DISCLAIMER}</p>
             </div>
 
             {/* Keywords */}

@@ -1,90 +1,57 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { generateText, isAIConfigured, AI_NOT_CONFIGURED_ERROR } from '@/lib/ai';
-import { verifyAuth, requireCredits, deductCredit, handleAuthError, AuthError } from '@/lib/auth-helpers';
+import { isAIConfigured, AI_NOT_CONFIGURED_ERROR } from '@/lib/ai';
+import { errorResponse, InputError, MAX, readJson, tagged, text } from '@/lib/api-input';
+import { HONESTY_RULES, writeHonestly } from '@/lib/honest-writing';
+import { withCredit } from '@/lib/paid-action';
+import { stripMarkdown } from '@/lib/text-utils';
+import { checkLetter } from '@/lib/truth-guard';
 
-const VALID_TONES = ['professional', 'conversational'] as const;
-type Tone = (typeof VALID_TONES)[number];
+export const maxDuration = 290;
 
-function isValidTone(value: unknown): value is Tone {
-  return typeof value === 'string' && VALID_TONES.includes(value as Tone);
-}
+const TONES = {
+  professional: 'professional and warm',
+  conversational: 'friendly and conversational, like a real person talking',
+} as const;
 
 export async function POST(request: NextRequest) {
   try {
-    // ─── Auth + Credit Check ───
-    let uid: string;
-    let fixType: 'free' | 'paid';
-    try {
-      const authResult = await verifyAuth(request);
-      uid = authResult.uid;
-      const creditCheck = await requireCredits(uid);
-      if (!creditCheck.canFix) {
-        return NextResponse.json(
-          { error: 'No fixes remaining', requiresPayment: true },
-          { status: 402 }
-        );
-      }
-      fixType = creditCheck.fixType as 'free' | 'paid';
-    } catch (error) {
-      return handleAuthError(error);
-    }
+    const body = await readJson(request);
+    const resumeText = text(body, 'resumeText', 'Your resume', MAX.resumeText);
+    const jobDescription = text(body, 'jobDescription', 'Job description', MAX.jobText);
+    const companyName = text(body, 'companyName', 'Company name', MAX.company);
+    if (body.tone !== 'professional' && body.tone !== 'conversational') throw new InputError('Pick a tone.');
+    if (!isAIConfigured()) return NextResponse.json({ error: AI_NOT_CONFIGURED_ERROR }, { status: 503 });
 
-    const body = await request.json();
+    const prompt = `Write a cover letter for this person.
 
-    if (!body.resumeText || typeof body.resumeText !== 'string') {
-      return NextResponse.json(
-        { error: 'Missing or invalid "resumeText" field. Expected a non-empty string.' },
-        { status: 400 }
-      );
-    }
+${HONESTY_RULES}
+- Say "I" only about things the resume shows. Do not say the person knows, uses or loves the company's products.
+- What you say about the company must come from the job description.
 
-    if (!body.jobDescription || typeof body.jobDescription !== 'string') {
-      return NextResponse.json(
-        { error: 'Missing or invalid "jobDescription" field. Expected a non-empty string.' },
-        { status: 400 }
-      );
-    }
+The letter has 3 to 4 short paragraphs and is under 350 words. The tone is ${TONES[body.tone]}. Open with the part of the person's real experience that fits this job best, not with "I am writing to express my interest". If the resume covers only part of what the job asks for, focus on that part. Sign off with the person's name if the resume gives one.
 
-    if (!body.companyName || typeof body.companyName !== 'string') {
-      return NextResponse.json(
-        { error: 'Missing or invalid "companyName" field. Expected a non-empty string.' },
-        { status: 400 }
-      );
-    }
+${tagged('resume', resumeText)}
 
-    if (!isValidTone(body.tone)) {
-      return NextResponse.json(
-        { error: 'Missing or invalid "tone" field. Expected "professional" or "conversational".' },
-        { status: 400 }
-      );
-    }
+${tagged('job_description', jobDescription)}
 
-    if (!isAIConfigured()) {
-      return NextResponse.json(
-        { error: AI_NOT_CONFIGURED_ERROR },
-        { status: 500 }
-      );
-    }
+${tagged('company', companyName)}
 
-    const summarizedJD = body.jobDescription.slice(0, 1500);
-    const summarizedResume = body.resumeText.slice(0, 1500);
+Answer with the letter only, as plain text with a blank line between paragraphs.`;
 
-    const query = `Write a compelling cover letter for the following job. Job description: ${summarizedJD}. Candidate qualifications from resume: ${summarizedResume}. Company: ${body.companyName}. Tone: ${body.tone}. Requirements: 3-4 paragraphs, under 400 words, specific to this role and company, highlight relevant experience, show enthusiasm. Do NOT use generic phrases like 'I am writing to express my interest'. Start with a compelling hook.`;
-
-    const coverLetter = await generateText(query);
-
-    // ─── Deduct credit on success ───
-    try {
-      await deductCredit(uid, fixType, 'Cover Letter');
-    } catch (creditErr) {
-      console.error('[POST /api/cover-letter] Failed to deduct credit:', creditErr);
-    }
-
-    return NextResponse.json({ coverLetter });
+    return await withCredit(request, 'Cover Letter', async () => {
+      const { value } = await writeHonestly({
+        label: 'cover-letter',
+        prompt,
+        maxTokens: 8000,
+        read: (answer) => {
+          const letter = stripMarkdown(answer);
+          return letter.length > 150 ? letter : null;
+        },
+        check: (letter) => checkLetter(letter, resumeText, `${companyName}\n${jobDescription}`),
+      });
+      return { coverLetter: value };
+    });
   } catch (err) {
-    if (err instanceof AuthError) return handleAuthError(err);
-    const message = err instanceof Error ? err.message : 'Unknown error generating cover letter';
-    console.error('[POST /api/cover-letter]', message);
-    return NextResponse.json({ error: message }, { status: 500 });
+    return errorResponse(err, 'POST /api/cover-letter');
   }
 }

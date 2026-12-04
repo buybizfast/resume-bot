@@ -1,4 +1,6 @@
+import 'server-only';
 import Anthropic from '@anthropic-ai/sdk';
+import { estimateCostUsd, type Usage } from '@/lib/ai-costs';
 
 // Sonnet for anything customers pay for (resume rewrites, cover letters,
 // scam research); Haiku for cheap, high-volume content like Did-You-Know cards.
@@ -10,14 +12,7 @@ export const MODELS = {
 type Model = (typeof MODELS)[keyof typeof MODELS];
 type Effort = 'low' | 'medium' | 'high';
 
-export const AI_NOT_CONFIGURED_ERROR = 'AI service is not configured (missing ANTHROPIC_API_KEY).';
-
-/** Thrown when a web-search request finished but no search returned results. */
-export class WebSearchUnavailableError extends Error {
-  constructor() {
-    super('Live web research is temporarily unavailable. Please try again in a minute.');
-  }
-}
+export const AI_NOT_CONFIGURED_ERROR = 'This AI feature is not available right now. Please try again later.';
 
 export function isAIConfigured(): boolean {
   return Boolean(process.env.ANTHROPIC_API_KEY);
@@ -33,113 +28,143 @@ interface GenerateOptions {
   model?: Model;
   effort?: Effort;
   maxTokens?: number;
+  /** Short name for the cost log, e.g. "fix-resume". */
+  label: string;
 }
 
-interface RunResult {
+export interface WebSource {
+  title: string;
+  url: string;
+}
+
+export interface AIResult {
   text: string;
-  /** Searches that returned at least one result. */
-  searchesWithResults: number;
-  searchErrors: string[];
+  /** Pages the search tool returned. Empty when no search was asked for. */
+  searchResults: WebSource[];
+  costUsd: number;
 }
 
-const MAX_CONTINUATIONS = 3;
+/** A failure with a message that is safe to show. Carries what was already spent. */
+export class AIError extends Error {
+  readonly status = 503;
+  readonly expose = true;
+  costUsd: number;
+  constructor(message: string, costUsd = 0) {
+    super(message);
+    this.costUsd = costUsd;
+  }
+}
 
-async function runPrompt(
-  prompt: string,
-  opts: GenerateOptions & { webSearchMaxUses?: number }
-): Promise<RunResult> {
+const MAX_CONTINUATIONS = 2;
+/** Total time for one answer, including retries and continuations. */
+const DEADLINE_MS = 130_000;
+
+async function runPrompt(prompt: string, opts: GenerateOptions & { maxSearches?: number }): Promise<AIResult> {
   const model = opts.model ?? MODELS.writing;
-  const tools: Anthropic.Beta.BetaToolUnion[] | undefined = opts.webSearchMaxUses
-    ? [{ type: 'web_search_20260209', name: 'web_search', max_uses: opts.webSearchMaxUses }]
-    : undefined;
-
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: prompt }];
-  const content: Anthropic.Beta.BetaContentBlock[] = [];
+  const searchResults: WebSource[] = [];
+  const usage: Usage = { inputTokens: 0, outputTokens: 0, searches: 0 };
+  const spent = () => estimateCostUsd(model, usage);
+  const signal = AbortSignal.timeout(DEADLINE_MS);
   let response: Anthropic.Beta.BetaMessage | undefined;
 
   try {
     // Server-side web search can pause a long turn; resend to let it resume.
     for (let i = 0; i <= MAX_CONTINUATIONS; i++) {
-      response = await getClient().beta.messages.create({
-        model,
-        max_tokens: opts.maxTokens ?? 16000,
-        output_config: { effort: opts.effort ?? 'medium' },
-        messages,
-        ...(tools ? { tools } : {}),
-        // Re-run a safety-declined request on Anthropic's recommended fallback model.
-        // Server-side fallbacks aren't available for Haiku.
-        ...(model === MODELS.writing
-          ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }
-          : {}),
-      });
-      content.push(...response.content);
+      // max_uses applies to one request, so shrink it by what is already used.
+      const searchesLeft = (opts.maxSearches ?? 0) - usage.searches;
+      if (opts.maxSearches && searchesLeft <= 0) break;
+
+      response = await getClient().beta.messages.create(
+        {
+          model,
+          max_tokens: opts.maxTokens ?? 16000,
+          output_config: { effort: opts.effort ?? 'medium' },
+          messages,
+          ...(opts.maxSearches
+            ? { tools: [{ type: 'web_search_20260209' as const, name: 'web_search' as const, max_uses: searchesLeft }] }
+            : {}),
+          // Re-run a safety-declined request on Anthropic's recommended fallback model.
+          // Server-side fallbacks aren't available for Haiku.
+          ...(model === MODELS.writing
+            ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }
+            : {}),
+        },
+        { signal, maxRetries: 1 }
+      );
+
+      usage.inputTokens +=
+        response.usage.input_tokens +
+        (response.usage.cache_creation_input_tokens ?? 0) +
+        (response.usage.cache_read_input_tokens ?? 0);
+      usage.outputTokens += response.usage.output_tokens;
+      usage.searches += response.usage.server_tool_use?.web_search_requests ?? 0;
+
+      for (const block of response.content) {
+        if (block.type !== 'web_search_tool_result') continue;
+        // Success is a list of results; failure is a single error object.
+        if (Array.isArray(block.content)) {
+          for (const r of block.content) searchResults.push({ title: r.title, url: r.url });
+        } else {
+          console.warn(`[ai] ${opts.label}: web search error`, block.content.error_code);
+        }
+      }
+
       if (response.stop_reason !== 'pause_turn') break;
-      messages.splice(1, messages.length - 1, { role: 'assistant', content: response.content });
+      messages.push({ role: 'assistant', content: response.content });
     }
   } catch (err) {
+    if (signal.aborted) throw new AIError('That took too long. Please try again.', spent());
     if (err instanceof Anthropic.AuthenticationError) {
-      throw new Error('AI service authentication failed — check ANTHROPIC_API_KEY.');
+      console.error('[ai] Authentication failed. Check ANTHROPIC_API_KEY.');
+      throw new AIError(AI_NOT_CONFIGURED_ERROR, spent());
     }
     if (err instanceof Anthropic.RateLimitError) {
-      throw new Error('The AI service is busy right now. Please try again in a minute.');
+      throw new AIError('The AI service is busy right now. Please try again in a minute.', spent());
     }
     if (err instanceof Anthropic.APIError) {
-      // 400s here include "credit balance too low" — log the detail, keep the user message generic.
+      // 400s here include "credit balance too low". Log the detail, keep the user message generic.
       console.error('[ai] Anthropic API error', err.status, err.message);
-      throw new Error('The AI service is temporarily unavailable. Please try again shortly.');
+    } else {
+      console.error('[ai] Unexpected error', err instanceof Error ? err.message : err);
     }
-    throw err;
+    throw new AIError('The AI service is temporarily unavailable. Please try again shortly.', spent());
   }
+
+  const costUsd = spent();
+  // Counts and cost only. Never log what people paste in.
+  console.log('[ai-cost]', JSON.stringify({ label: opts.label, model, ...usage, costUsd }));
 
   if (!response || response.stop_reason === 'refusal') {
-    throw new Error('The AI was unable to complete this request. Please try again.');
+    throw new AIError('The AI was unable to complete this request. Please try again.', costUsd);
   }
-
-  let searchesWithResults = 0;
-  const searchErrors: string[] = [];
-  for (const block of content) {
-    if (block.type !== 'web_search_tool_result') continue;
-    // Success is a list of results; failure is a single error object.
-    if (Array.isArray(block.content)) {
-      if (block.content.length > 0) searchesWithResults++;
-    } else {
-      searchErrors.push(block.content.error_code);
-    }
+  // A cut-off answer is worse than none: half a resume looks like a finished one.
+  if (response.stop_reason === 'max_tokens' || response.stop_reason === 'pause_turn') {
+    throw new AIError('The AI did not finish its answer. Please try again.', costUsd);
   }
 
   const text = response.content
     .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text')
-    .map(b => b.text)
+    .map((b) => b.text)
     .join('')
     .trim();
 
-  if (!text) throw new Error('The AI returned an empty response. Please try again.');
-  return { text, searchesWithResults, searchErrors };
+  if (!text) throw new AIError('The AI returned an empty response. Please try again.', costUsd);
+  return { text, searchResults, costUsd };
+}
+
+/** Send one prompt to Claude. Throws AIError with a user-safe message on failure. */
+export async function generateText(prompt: string, opts: GenerateOptions): Promise<AIResult> {
+  return runPrompt(prompt, opts);
 }
 
 /**
- * Send a single prompt to Claude and return the text of its answer.
- * Throws an Error with a user-safe message on failure.
- */
-export async function generateText(prompt: string, opts: GenerateOptions = {}): Promise<string> {
-  return (await runPrompt(prompt, opts)).text;
-}
-
-/**
- * Like generateText, but Claude researches on the live web (billed per search).
- * Retries once if no search returns results, then throws WebSearchUnavailableError
- * rather than returning an answer written from the model's memory.
+ * Like generateText, but Claude can search the live web. `maxSearches` is a hard cap for
+ * the whole call. There is no retry, so a bad run can never cost double.
  */
 export async function generateWithWebSearch(
   prompt: string,
   opts: GenerateOptions & { maxSearches: number }
-): Promise<string> {
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    const result = await runPrompt(prompt, { ...opts, webSearchMaxUses: opts.maxSearches });
-    if (result.searchErrors.length > 0) {
-      console.warn(`[ai] web search errors (attempt ${attempt}):`, result.searchErrors.join(', '));
-    }
-    if (result.searchesWithResults > 0) return result.text;
-  }
-  throw new WebSearchUnavailableError();
+): Promise<AIResult> {
+  return runPrompt(prompt, opts);
 }

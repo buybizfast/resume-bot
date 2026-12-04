@@ -139,6 +139,40 @@ const SKILL_DICTIONARY: Record<string, string[]> = {
     'prince2', 'togaf', 'cobit',
   ],
 
+  // Work outside tech and marketing
+  'healthcare': [
+    'patient care', 'medication administration', 'vital signs', 'triage', 'phlebotomy', 'wound care',
+    'epic', 'cerner', 'ehr', 'emr', 'hipaa', 'bls', 'acls', 'pals', 'cpr', 'first aid', 'rn license',
+    'lpn', 'cna', 'iv therapy', 'infection control', 'care plans', 'case management', 'medical billing',
+    'medical coding', 'icd-10', 'charting', 'telemetry',
+  ],
+  'finance and office': [
+    'quickbooks', 'excel', 'microsoft excel', 'microsoft office', 'google sheets', 'powerpoint', 'outlook',
+    'accounts payable', 'accounts receivable', 'bookkeeping', 'payroll', 'general ledger', 'gaap',
+    'financial reporting', 'financial analysis', 'financial modeling', 'budgeting', 'forecasting',
+    'bank reconciliation', 'reconciliation', 'invoicing', 'auditing', 'tax preparation', 'month-end close',
+    'data entry', 'calendar management', 'travel arrangements', 'expense reports', 'event planning',
+    'scheduling', 'filing', 'sap', 'netsuite', 'workday',
+  ],
+  'sales and service': [
+    'customer service', 'cash handling', 'point of sale', 'pos systems', 'merchandising',
+    'inventory management', 'loss prevention', 'upselling', 'cold calling', 'account management',
+    'prospecting', 'negotiation', 'contract negotiation', 'b2b sales', 'territory management', 'zendesk',
+    'conflict resolution', 'food safety', 'servsafe', 'food preparation', 'reservations',
+  ],
+  'trades and logistics': [
+    'forklift', 'forklift certified', 'warehouse operations', 'shipping and receiving', 'order picking',
+    'supply chain', 'logistics', 'procurement', 'osha', 'osha 10', 'osha 30', 'cdl', 'blueprint reading',
+    'welding', 'hvac', 'plumbing', 'electrical wiring', 'preventive maintenance', 'cnc', 'autocad',
+    'solidworks', 'quality control', 'quality assurance', 'route planning', 'dot regulations',
+  ],
+  'education and people': [
+    'lesson planning', 'classroom management', 'curriculum development', 'iep', 'special education',
+    'tutoring', 'student assessment', 'recruiting', 'talent acquisition', 'onboarding',
+    'employee relations', 'benefits administration', 'performance management', 'training and development',
+    'grant writing', 'fundraising', 'volunteer management', 'public speaking', 'bilingual',
+  ],
+
   // General tech / emerging
   'general tech': [
     'machine learning', 'artificial intelligence', 'deep learning',
@@ -190,30 +224,22 @@ const VARIANT_MAP: Record<string, string> = {
   'k8s': 'kubernetes',
   'react.js': 'react',
   'reactjs': 'react',
-  'node': 'node.js',
   'nodejs': 'node.js',
   'vue.js': 'vue',
   'vuejs': 'vue',
   'angular.js': 'angular',
   'angularjs': 'angular',
-  'ml': 'machine learning',
   'ai': 'artificial intelligence',
-  'dl': 'deep learning',
   'nlp': 'natural language processing',
-  'cv': 'computer vision',
   'postgres': 'postgresql',
   'mongo': 'mongodb',
-  'elastic': 'elasticsearch',
-  'tf': 'terraform',
   'gh actions': 'github actions',
   'gha': 'github actions',
   'ec2': 'aws',
   's3': 'aws',
   'rds': 'aws',
-  'lambda': 'aws',
   'tailwindcss': 'tailwind css',
   'tailwind': 'tailwind css',
-  'next': 'next.js',
   'nextjs': 'next.js',
   'nuxtjs': 'nuxt',
   'nuxt.js': 'nuxt',
@@ -221,50 +247,59 @@ const VARIANT_MAP: Record<string, string> = {
   'dot net': '.net',
   'asp.net core': 'asp.net',
   'ror': 'ruby on rails',
-  'ci': 'ci/cd',
-  'cd': 'ci/cd',
   'ui': 'ui design',
   'ux': 'ux design',
   'ui/ux design': 'ui/ux',
   'ux/ui': 'ui/ux',
-  'react native': 'react native',
-  'rn': 'react native',
-  'graphql': 'graphql',
   'gql': 'graphql',
   'aws cloud': 'aws',
   'amazon aws': 'aws',
   'google cloud': 'gcp',
   'microsoft azure': 'azure',
   'ms azure': 'azure',
+  'amazon web services': 'aws',
+  'google cloud platform': 'gcp',
+  'golang': 'go',
+  'rest': 'rest api',
+  'restful': 'rest api',
+  'rest apis': 'rest api',
+  'restful apis': 'rest api',
+  'apache kafka': 'kafka',
+  'apache spark': 'spark',
+  'apache airflow': 'airflow',
+  'microsoft excel': 'excel',
+  'continuous integration': 'ci/cd',
+  'continuous delivery': 'ci/cd',
+  'continuous deployment': 'ci/cd',
+  'test-driven development': 'tdd',
+  'forklift certified': 'forklift',
+  'forklift operation': 'forklift',
+  'large language models': 'llm',
+  'llms': 'llm',
+  'apis': 'api',
+  'kpis': 'kpi',
+  'okrs': 'okr',
+  'pay-per-click': 'ppc',
+  'account-based marketing': 'abm',
+  'pos system': 'point of sale',
+  'pos systems': 'point of sale',
 };
 
-// ── Stop words to ignore in frequency analysis ────────────────────────────
-
-const STOP_WORDS = new Set([
-  'a', 'an', 'the', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for',
-  'of', 'with', 'by', 'from', 'as', 'is', 'was', 'are', 'were', 'been',
-  'be', 'have', 'has', 'had', 'do', 'does', 'did', 'will', 'would',
-  'could', 'should', 'may', 'might', 'shall', 'can', 'need', 'must',
-  'we', 'you', 'your', 'our', 'their', 'its', 'his', 'her', 'my',
-  'this', 'that', 'these', 'those', 'it', 'they', 'them', 'he', 'she',
-  'who', 'which', 'what', 'where', 'when', 'how', 'why',
-  'not', 'no', 'nor', 'if', 'then', 'else', 'so', 'than', 'too',
-  'very', 'just', 'about', 'above', 'after', 'again', 'also', 'any',
-  'because', 'before', 'between', 'both', 'each', 'few', 'more',
-  'most', 'other', 'over', 'same', 'some', 'such', 'through', 'under',
-  'until', 'up', 'while', 'all', 'into', 'during', 'only', 'own',
-  // Common job-posting filler
-  'experience', 'work', 'working', 'ability', 'team', 'role', 'position',
-  'company', 'join', 'looking', 'ideal', 'candidate', 'strong',
-  'excellent', 'good', 'great', 'plus', 'years', 'year', 'etc',
-  'including', 'well', 'within', 'across', 'ensure', 'using',
-  'related', 'relevant', 'required', 'preferred', 'desired',
-  'knowledge', 'understanding', 'familiarity', 'proficiency',
-  'skills', 'skill', 'tools', 'tool', 'technologies', 'technology',
-  'environment', 'environments', 'new', 'based', 'level', 'high',
-  'minimum', 'equivalent', 'degree', 'bachelor', 'master', 'phd',
-  'apply', 'please', 'send', 'submit', 'resume', 'cover', 'letter',
+// Names that are also everyday words ("go", "safe", "next", "chef"). In a job post they
+// only count when capitalized mid-sentence and the post already names other tech skills.
+const AMBIGUOUS = new Set([
+  'go', 'c', 'r', 'rust', 'swift', 'dart', 'less', 'shell', 'assembly', 'julia', 'ruby', 'zig', 'nim', 'groovy',
+  'express', 'spring', 'gin', 'fiber', 'rocket', 'phoenix', 'ember', 'backbone', 'apollo', 'remix', 'flask',
+  'rollup', 'parcel', 'jest', 'mocha', 'puppet', 'chef', 'packer', 'helm', 'caddy', 'rancher', 'spinnaker',
+  'bamboo', 'oracle', 'spark', 'celery', 'lean', 'waterfall', 'buffer', 'segment', 'amplitude', 'heap', 'moz',
+  'sketch', 'abstract', 'principle', 'framer', 'blender', 'illustrator', 'safe', 'rest', 'transformers', 'bert',
+  'rag', 'ar', 'vr', 'ionic', 'flutter', 'gatsby', 'looker', 'epic', 'outlook', 'filing', 'retention', 'api',
+  'animation', 'caching', 'meta certified', 'perl', 'lambda', 'prolog', 'lisp', 'scala', 'vagrant', 'monolith',
 ]);
+// Ambiguous in spelling but fine to match in any case.
+for (const term of ['ruby', 'illustrator', 'oracle', 'api', 'caching', 'retention', 'animation', 'filing', 'looker']) {
+  AMBIGUOUS.delete(term);
+}
 
 // ── Section markers ───────────────────────────────────────────────────────
 
@@ -307,187 +342,118 @@ const PREFERRED_MARKERS = [
   'not required but',
 ];
 
-// ── Helpers ───────────────────────────────────────────────────────────────
+// ── Matching ─────────────────────────────────────────────────────────
 
-/**
- * Normalise text for matching: lowercase, collapse whitespace, trim.
- */
 function normalise(text: string): string {
   return text.toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
-/**
- * Resolve a token through the variant map. Returns the canonical skill name
- * if found, otherwise returns the original token.
- */
-function resolveVariant(token: string): string {
-  const lower = token.toLowerCase().trim();
+function canonical(term: string): string {
+  const lower = term.toLowerCase().trim();
   return VARIANT_MAP[lower] ?? lower;
 }
 
-/**
- * Attempt to match multi-word skills in a text block. Returns an array of
- * canonical skill names found.
- */
-function matchSkillsInText(text: string): string[] {
-  const normText = normalise(text);
-  const found: Set<string> = new Set();
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-  // First pass: try to match multi-word skills (longest first)
-  const sortedSkills = Array.from(ALL_SKILLS_SET).sort(
-    (a, b) => b.length - a.length
+/** Whole-term match that allows "Python." and "(SQL)" but not "java" in "javascript" or "c" in "c++". */
+function termRegex(term: string, flags: string): RegExp {
+  return new RegExp(`(?<![\\w+#.])${escapeRegex(term)}(?![\\w+#]|\\.\\w)`, flags);
+}
+
+/** "Go" or "GO", but not "go". */
+function capitalizedForms(term: string): string[] {
+  return [...new Set([term.charAt(0).toUpperCase() + term.slice(1), term.toUpperCase()])];
+}
+
+const PLAIN_TERMS = [...new Set([...ALL_SKILLS_SET, ...Object.keys(VARIANT_MAP)])]
+  .filter((t) => !AMBIGUOUS.has(t))
+  .sort((a, b) => b.length - a.length)
+  .map((term) => ({ term, regex: termRegex(term, 'gi') }));
+
+/** Skills named in a text. Longer names win, so "SQL Server" is not also counted as "SQL". */
+export function findSkills(text: string): string[] {
+  const found = new Set<string>();
+  let rest = text.replace(/[ \t]+/g, ' ');
+
+  for (const { term, regex } of PLAIN_TERMS) {
+    regex.lastIndex = 0;
+    if (!regex.test(rest)) continue;
+    found.add(canonical(term));
+    rest = rest.replace(regex, (m) => ' '.repeat(m.length - 1) + '\u0001');
+  }
+
+  if (found.size >= 2) {
+    for (const term of AMBIGUOUS) {
+      for (const form of capitalizedForms(term)) {
+        // Preceded by a comma, slash, "or" and so on, never the first word of a sentence.
+        const inList = new RegExp(
+          `(?:[,/(|:;]\\s*|\\u0001\\s*|\\b(?:and|or|in|with|using|of|like)\\s+)${escapeRegex(form)}(?![\\w+#]|\\.\\w|\\s+[A-Z])`
+        );
+        if (inList.test(rest)) found.add(canonical(term));
+      }
+    }
+  }
+  return [...found].sort();
+}
+
+const ALIASES = new Map<string, string[]>();
+for (const term of [...ALL_SKILLS_SET, ...Object.keys(VARIANT_MAP)]) {
+  const key = canonical(term);
+  ALIASES.set(key, [...new Set([...(ALIASES.get(key) ?? [key]), term])]);
+}
+
+/** Does this text mention the skill under any of its names ("Postgres" for "postgresql")? */
+export function mentionsSkill(text: string, skill: string): boolean {
+  return (ALIASES.get(canonical(skill)) ?? [skill]).some((name) =>
+    AMBIGUOUS.has(name)
+      ? capitalizedForms(name).some((form) => termRegex(form, '').test(text))
+      : termRegex(name, 'i').test(text)
   );
-
-  for (const skill of sortedSkills) {
-    // Build a regex that matches the skill as a whole word/phrase
-    const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const pattern = new RegExp(`(?:^|[\\s,;|/()\\[\\]])${escaped}(?:[\\s,;|/()\\[\\]]|$)`, 'i');
-    if (pattern.test(normText)) {
-      found.add(skill);
-    }
-  }
-
-  // Second pass: check variant abbreviations
-  for (const [variant, canonical] of Object.entries(VARIANT_MAP)) {
-    const escaped = variant.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const pattern = new RegExp(`(?:^|[\\s,;|/()\\[\\]])${escaped}(?:[\\s,;|/()\\[\\]]|$)`, 'i');
-    if (pattern.test(normText)) {
-      found.add(canonical);
-    }
-  }
-
-  return Array.from(found);
 }
 
-/**
- * Classify text into required / preferred sections based on header markers.
- * Returns an object with `required` and `preferred` text segments.
- * Text that does not fall under either marker is treated as required
- * (conservative default).
- */
-function classifySections(text: string): { required: string; preferred: string; general: string } {
-  const lines = text.split('\n');
-  let currentSection: 'required' | 'preferred' | 'general' = 'general';
-  const sections = { required: '', preferred: '', general: '' };
+// ── Required or nice to have ─────────────────────────────────────────
 
-  for (const line of lines) {
-    const normLine = normalise(line);
+const OPTIONAL_LINE = /\b(?:is|are|would be|as) an? (?:strong |big |huge )?(?:plus|bonus)\b|\ba plus\b|\bnice[- ]to[- ]have\b|\bpreferred\b|\bbonus points?\b|\bhelpful but not required\b|\bnot required\b/i;
 
-    // Check if this line is a section header
-    const isRequired = REQUIRED_MARKERS.some(
-      (marker) =>
-        normLine === marker ||
-        normLine.startsWith(marker + ':') ||
-        normLine.startsWith(marker + ' -') ||
-        normLine.endsWith(marker) ||
-        normLine.includes(marker + ':')
-    );
-
-    const isPreferred = PREFERRED_MARKERS.some(
-      (marker) =>
-        normLine === marker ||
-        normLine.startsWith(marker + ':') ||
-        normLine.startsWith(marker + ' -') ||
-        normLine.endsWith(marker) ||
-        normLine.includes(marker + ':')
-    );
-
-    if (isPreferred) {
-      currentSection = 'preferred';
-    } else if (isRequired) {
-      currentSection = 'required';
-    }
-
-    sections[currentSection] += line + '\n';
-  }
-
-  return sections;
-}
-
-/**
- * Frequency analysis: find non-stop-word tokens that appear 3+ times.
- */
-function getFrequentTerms(text: string, minCount: number = 3): string[] {
-  const normText = normalise(text);
-  // Extract individual words
-  const words = normText.match(/[a-z][a-z0-9.#+\-]*/g) || [];
-  const counts = new Map<string, number>();
-
-  for (const word of words) {
-    if (word.length < 2) continue;
-    if (STOP_WORDS.has(word)) continue;
-    const resolved = resolveVariant(word);
-    counts.set(resolved, (counts.get(resolved) || 0) + 1);
-  }
-
-  return Array.from(counts.entries())
-    .filter(([, count]) => count >= minCount)
-    .map(([term]) => term);
-}
-
-/**
- * Deduplicate skills: if we have both "react" and "react.js", keep only
- * the canonical form.
- */
-function deduplicateSkills(skills: string[]): string[] {
-  const canonical = new Set<string>();
-  for (const skill of skills) {
-    canonical.add(resolveVariant(skill));
-  }
-  return Array.from(canonical).sort();
+/** Short lines that name a section. A sentence ending in "a plus" is not a heading. */
+function headingKind(line: string): 'required' | 'preferred' | 'other' | null {
+  const heading = normalise(line).replace(/^[#*\s]+|[:*\s-]+$/g, '');
+  if (!heading || heading.split(' ').length > 5 || /[.!?,;]$/.test(line.trim())) return null;
+  if (PREFERRED_MARKERS.some((m) => heading === m || heading.startsWith(m))) return 'preferred';
+  if (REQUIRED_MARKERS.some((m) => heading === m || heading.endsWith(m))) return 'required';
+  return /:\s*$/.test(line) ? 'other' : null;
 }
 
 // ── Main export ───────────────────────────────────────────────────────────
 
 /**
- * Extracts keywords from a job description, classified into required,
- * preferred, and a combined list of all skills.
+ * Skills in a job description. A skill is "preferred" only when every mention of it is
+ * under a preferred heading or on a line that says it is optional. Everything else is
+ * treated as required.
  */
 export function extractKeywords(jobDescription: string): ExtractedKeywords {
-  if (!jobDescription || jobDescription.trim().length === 0) {
-    return { required: [], preferred: [], allSkills: [] };
-  }
+  if (!jobDescription?.trim()) return { required: [], preferred: [], allSkills: [] };
+  const lines = jobDescription.replace(/<[^>]*>/g, ' ').split('\n');
 
-  // Strip any HTML tags (in case raw HTML was passed)
-  const plainText = jobDescription.replace(/<[^>]*>/g, ' ');
-
-  // 1. Classify sections
-  const sections = classifySections(plainText);
-
-  // 2. Extract skills from each section
-  const requiredSkills = matchSkillsInText(sections.required);
-  const preferredSkills = matchSkillsInText(sections.preferred);
-  const generalSkills = matchSkillsInText(sections.general);
-
-  // 3. Frequency analysis across the entire text
-  const frequentTerms = getFrequentTerms(plainText);
-  const frequentSkills = frequentTerms.filter(
-    (term) => ALL_SKILLS_SET.has(term) || Object.values(VARIANT_MAP).includes(term)
-  );
-
-  // 4. Build final lists
-  // Skills found in the required section + frequent skills default to required
-  const requiredSet = new Set([...requiredSkills, ...frequentSkills]);
-
-  // Skills found only in the preferred section
-  const preferredSet = new Set<string>();
-  for (const skill of preferredSkills) {
-    if (!requiredSet.has(skill)) {
-      preferredSet.add(skill);
+  let optionalSection = false;
+  let required = '';
+  let preferred = '';
+  for (const line of lines) {
+    const kind = headingKind(line);
+    if (kind) optionalSection = kind === 'preferred';
+    // Judge each sentence, so one "is a plus" does not cover its whole paragraph.
+    for (const sentence of line.split(/(?<=[.!?;])\s+/)) {
+      if (optionalSection || OPTIONAL_LINE.test(sentence)) preferred += `${sentence}\n`;
+      else required += `${sentence}\n`;
     }
   }
 
-  // General skills that aren't already classified go to required
-  // (conservative: if we can't tell, assume it's required)
-  for (const skill of generalSkills) {
-    if (!requiredSet.has(skill) && !preferredSet.has(skill)) {
-      requiredSet.add(skill);
-    }
-  }
-
-  const required = deduplicateSkills(Array.from(requiredSet));
-  const preferred = deduplicateSkills(Array.from(preferredSet));
-  const allSkills = deduplicateSkills([...required, ...preferred]);
-
-  return { required, preferred, allSkills };
+  // Look at the whole post so the "other tech skills" rule sees everything.
+  const allSkills = findSkills(lines.join('\n'));
+  const requiredSkills = allSkills.filter((s) => mentionsSkill(required, s) || !mentionsSkill(preferred, s));
+  return {
+    required: requiredSkills,
+    preferred: allSkills.filter((s) => !requiredSkills.includes(s)),
+    allSkills,
+  };
 }

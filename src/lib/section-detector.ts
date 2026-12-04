@@ -242,12 +242,8 @@ function matchSection(
   for (const mapping of SECTION_MAPPINGS) {
     for (const alias of mapping.aliases) {
       const normAlias = normalise(alias);
-      // The heading contains the full alias, or the alias contains the full heading
-      // (but only if the heading is at least 3 characters to avoid false positives)
-      if (
-        normHeading.length >= 3 &&
-        (normHeading.includes(normAlias) || normAlias.includes(normHeading))
-      ) {
+      // A short heading that contains the whole alias, such as "Relevant Work Experience"
+      if (normHeading.split(' ').length <= 5 && ` ${normHeading} `.includes(` ${normAlias} `)) {
         return { mapping, isStandard: false };
       }
     }
@@ -264,8 +260,8 @@ function matchSection(
  * Returns an array of { text, index } where index is the position in
  * the original HTML string.
  */
-function extractHeadings(html: string): Array<{ text: string; index: number }> {
-  const headings: Array<{ text: string; index: number }> = [];
+function extractHeadings(html: string): Array<{ text: string; index: number; level: number }> {
+  const headings: Array<{ text: string; index: number; level: number }> = [];
 
   // Match h1-h6
   const headingRegex = /<h[1-6][^>]*>([\s\S]*?)<\/h[1-6]>/gi;
@@ -274,7 +270,7 @@ function extractHeadings(html: string): Array<{ text: string; index: number }> {
   while ((match = headingRegex.exec(html)) !== null) {
     const text = stripHTML(match[1]);
     if (text.length > 0 && text.length < 100) {
-      headings.push({ text, index: match.index });
+      headings.push({ text, index: match.index, level: Number(match[0][2]) });
     }
   }
 
@@ -307,7 +303,7 @@ function extractHeadings(html: string): Array<{ text: string; index: number }> {
           (h) => Math.abs(h.index - match!.index) < 10 && normalise(h.text) === normalise(text)
         );
         if (!isDuplicate) {
-          headings.push({ text, index: match.index });
+          headings.push({ text, index: match.index, level: 4 });
         }
       }
     }
@@ -336,11 +332,17 @@ export function detectSections(html: string): DetectedSection[] {
   const headings = extractHeadings(html);
   const sections: DetectedSection[] = [];
 
-  for (let i = 0; i < headings.length; i++) {
-    const heading = headings[i];
-    const nextHeading = headings[i + 1];
+  // Job titles are often headings too. If the resume has main sections, smaller headings
+  // belong to the section they sit in and do not end it.
+  const matches = headings.map((h) => matchSection(h.text));
+  const mainLevel = Math.min(...headings.filter((h, i) => h.level > 1 && matches[i]).map((h) => h.level), 9);
+  const main = headings.filter((h, i) => h.level === 1 || h.level <= mainLevel || (mainLevel === 9 && matches[i]));
 
-    // Extract content between this heading and the next
+  for (let i = 0; i < main.length; i++) {
+    const heading = main[i];
+    const nextHeading = main[i + 1];
+
+    // Extract content between this heading and the next main one
     const startIndex = heading.index;
     const endIndex = nextHeading ? nextHeading.index : html.length;
     const rawContent = html.slice(startIndex, endIndex);

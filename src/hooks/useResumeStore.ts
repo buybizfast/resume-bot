@@ -3,6 +3,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { v4 as uuidv4 } from 'uuid';
+import { htmlToText } from '@/lib/html-text';
 import type { Resume } from '@/types/resume';
 
 const DEFAULT_RESUME_HTML = `<h1>Your Name</h1>
@@ -20,15 +21,6 @@ const DEFAULT_RESUME_HTML = `<h1>Your Name</h1>
 <p><em>Graduation Year</em></p>
 <h2>Skills</h2>
 <p>Skill 1, Skill 2, Skill 3</p>`;
-
-function htmlToPlainText(html: string): string {
-  if (typeof document === 'undefined') {
-    return html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-  }
-  const div = document.createElement('div');
-  div.innerHTML = html;
-  return div.textContent?.trim() ?? '';
-}
 
 interface ResumeState {
   resumes: Resume[];
@@ -51,7 +43,7 @@ export const useResumeStore = create<ResumeState>()(
         const id = uuidv4();
         const now = new Date().toISOString();
         const html = template ?? DEFAULT_RESUME_HTML;
-        const plainText = htmlToPlainText(html);
+        const plainText = htmlToText(html);
 
         const newResume: Resume = {
           id,

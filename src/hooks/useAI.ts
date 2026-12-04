@@ -21,8 +21,8 @@ export function useAI() {
         body: JSON.stringify(body),
       });
       if (!res.ok) {
-        const text = await res.text();
-        throw new Error(text || `Request failed: ${res.status}`);
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error || 'Something went wrong. Please try again.');
       }
       const data = await res.json();
       return data;
@@ -51,5 +51,9 @@ export function useAI() {
     return callAPI('/api/scam-check', { companyName, jobTitle, jobUrl, jobText });
   }, [callAPI]);
 
-  return { loading, error, optimize, generateCoverLetter, getDidYouKnow, checkScam };
+  const getBrandPlan = useCallback((input: Record<string, unknown>) => {
+    return callAPI('/api/brand-plan', input);
+  }, [callAPI]);
+
+  return { loading, error, getBrandPlan, optimize, generateCoverLetter, getDidYouKnow, checkScam };
 }

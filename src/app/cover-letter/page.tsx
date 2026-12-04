@@ -6,6 +6,7 @@ import { useResumeStore } from '@/hooks/useResumeStore';
 import { useAI } from '@/hooks/useAI';
 import { useAuthContext } from '@/components/auth/AuthProvider';
 import LoginModal from '@/components/auth/LoginModal';
+import { htmlToText } from '@/lib/html-text';
 import { stripMarkdown } from '@/lib/text-utils';
 import { exportToDocx, exportToPlainText } from '@/lib/export';
 
@@ -38,7 +39,7 @@ export default function CoverLetterPage() {
 
     try {
       const result = await generateCoverLetter(
-        selectedResume.plainText,
+        htmlToText(selectedResume.html),
         jobDescription,
         companyName,
         tone
@@ -388,6 +389,10 @@ export default function CoverLetterPage() {
                     Download as TXT
                   </button>
                 </div>
+
+                <p className="text-xs text-[var(--text-tertiary)]">
+                  We checked the facts in this letter against your resume and the job post. Read it once yourself before you send it.
+                </p>
 
                 {/* Letter preview */}
                 <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-8 shadow-sm">

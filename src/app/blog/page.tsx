@@ -93,7 +93,7 @@ export default function BlogPage() {
             Ready to put this advice into action?
           </h2>
           <p className="mt-2 text-sm text-[var(--text-secondary)]">
-            Check your ATS score, generate a cover letter, and scan job postings for scams — all free.
+            Check your match score, write a cover letter, and look up job postings before you apply.
           </p>
           <div className="mt-6 flex items-center justify-center gap-3 flex-wrap">
             <Link

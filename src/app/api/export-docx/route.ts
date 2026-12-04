@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import HTMLtoDOCX from 'html-to-docx';
+import { errorResponse, MAX, readJson, text, tooMany } from '@/lib/api-input';
+import { clientIp, consumeLocal, LOCAL_LIMITS } from '@/lib/limits';
+import { cleanExportHtml } from '@/lib/sanitize';
 
 function wrapInDocumentStructure(html: string): string {
   return `<!DOCTYPE html>
@@ -52,14 +55,11 @@ ${html}
 
 export async function POST(req: NextRequest) {
   try {
-    const { html } = await req.json();
-
-    if (!html || typeof html !== 'string') {
-      return NextResponse.json(
-        { error: 'HTML content is required' },
-        { status: 400 }
-      );
+    if (!(await consumeLocal(LOCAL_LIMITS.exportDocx, clientIp(req)))) {
+      return tooMany('That is a lot of downloads in one hour. Please try again a bit later.');
     }
+    const body = await readJson(req, 600_000);
+    const html = cleanExportHtml(text(body, 'html', 'The document', MAX.resumeHtml));
 
     const wrappedHtml = wrapInDocumentStructure(html);
 
@@ -76,7 +76,8 @@ export async function POST(req: NextRequest) {
       fontSize: 22,
     });
 
-    const buffer = Buffer.from(await blob.arrayBuffer());
+    // The library gives a Buffer on the server and a Blob in browsers.
+    const buffer = new Uint8Array(Buffer.isBuffer(blob) ? blob : await blob.arrayBuffer());
 
     return new NextResponse(buffer, {
       headers: {
@@ -86,10 +87,6 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (error) {
-    console.error('[export-docx] Error:', error);
-    return NextResponse.json(
-      { error: 'Failed to generate DOCX' },
-      { status: 500 }
-    );
+    return errorResponse(error, 'POST /api/export-docx');
   }
 }

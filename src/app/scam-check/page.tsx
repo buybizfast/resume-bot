@@ -3,41 +3,8 @@
 import { useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAI } from '@/hooks/useAI';
-import { stripMarkdown } from '@/lib/text-utils';
-
-interface ScamResult {
-  riskScore: number;
-  redFlags: string[];
-  aiAnalysis: string;
-  sources?: string[];
-}
-
-function RiskBadge({ score }: { score: number }) {
-  let label: string;
-  let colorClasses: string;
-
-  if (score < 35) {
-    label = 'LOW RISK';
-    colorClasses = 'bg-[var(--accent-light)] text-[var(--accent)] border-[var(--accent)]';
-  } else if (score < 65) {
-    label = 'MEDIUM RISK';
-    colorClasses = 'bg-[var(--gold-light)] text-[var(--gold)] border-[var(--gold)]';
-  } else {
-    label = 'HIGH RISK';
-    colorClasses = 'bg-[var(--danger-light)] text-[var(--danger)] border-[var(--danger)]';
-  }
-
-  return (
-    <div className="flex items-center gap-3">
-      <span
-        className={`inline-flex items-center rounded-full border px-4 py-1.5 text-sm font-bold ${colorClasses}`}
-      >
-        {label}
-      </span>
-      <span className="text-sm text-[var(--text-tertiary)]">Score: {score}/100</span>
-    </div>
-  );
-}
+import ScamResult from '@/components/scam/ScamResult';
+import type { ScamAssessment } from '@/lib/scam/verdict';
 
 export default function ScamCheckPage() {
   const router = useRouter();
@@ -47,7 +14,7 @@ export default function ScamCheckPage() {
   const [jobTitle, setJobTitle] = useState('');
   const [jobUrl, setJobUrl] = useState('');
   const [jobDescription, setJobDescription] = useState('');
-  const [result, setResult] = useState<ScamResult | null>(null);
+  const [result, setResult] = useState<ScamAssessment | null>(null);
 
   const handleCheck = useCallback(async () => {
     if (!companyName.trim()) return;
@@ -60,16 +27,7 @@ export default function ScamCheckPage() {
         jobDescription.trim() || undefined
       );
 
-      if (response) {
-        // The hook returns the raw API response; normalize it
-        const normalized: ScamResult = {
-          riskScore: response.localAnalysis?.riskScore ?? 0,
-          redFlags: response.localAnalysis?.redFlags ?? [],
-          aiAnalysis: response.aiAnalysis ?? response.result ?? '',
-          sources: response.sources ?? [],
-        };
-        setResult(normalized);
-      }
+      if (response?.verdict) setResult(response);
     } catch {
       // Error handled by useAI
     }
@@ -107,8 +65,7 @@ export default function ScamCheckPage() {
         {/* Description */}
         <div className="mb-8">
           <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-            Protect yourself from job scams. Enter the details of a job posting and our
-            AI will analyze it for common red flags and verify the company&apos;s legitimacy.
+            Paste a job posting before you apply. We look for the things scammers ask for, research the company online, and show you what we found and where. When we cannot confirm something, we say so.
           </p>
         </div>
 
@@ -186,7 +143,7 @@ export default function ScamCheckPage() {
                 <span className="text-xs font-normal text-[var(--text-muted)]">(optional)</span>
               </label>
               <p className="mb-1.5 text-xs text-[var(--text-muted)]">
-                Paste the full job posting for deeper analysis
+                Paste the whole posting. Without it we can only check the company.
               </p>
               <textarea
                 id="job-desc"
@@ -226,7 +183,7 @@ export default function ScamCheckPage() {
                       d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
                     />
                   </svg>
-                  Analyzing...
+                  Checking, this can take a minute...
                 </>
               ) : (
                 <>
@@ -268,124 +225,7 @@ export default function ScamCheckPage() {
           </div>
         )}
 
-        {/* Results section */}
-        {result && (
-          <div className="space-y-6">
-            {/* Risk level */}
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-6">
-              <h2 className="mb-4 text-base font-semibold text-[var(--text-primary)]">
-                Risk Assessment
-              </h2>
-              <RiskBadge score={result.riskScore} />
-
-              {/* Risk meter */}
-              <div className="mt-4">
-                <div className="h-3 w-full overflow-hidden rounded-full bg-[var(--border)]">
-                  <div
-                    className={`h-full rounded-full transition-all duration-500 ${
-                      result.riskScore < 35
-                        ? 'bg-[var(--accent)]'
-                        : result.riskScore < 65
-                        ? 'bg-[var(--gold)]'
-                        : 'bg-[var(--danger)]'
-                    }`}
-                    style={{ width: `${result.riskScore}%` }}
-                  />
-                </div>
-                <div className="mt-1 flex justify-between text-xs text-[var(--text-muted)]">
-                  <span>Safe</span>
-                  <span>Risky</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Local analysis: Red flags */}
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-6">
-              <h2 className="mb-4 text-base font-semibold text-[var(--text-primary)]">
-                Red Flags Found
-              </h2>
-              {result.redFlags.length > 0 ? (
-                <ul className="space-y-3">
-                  {result.redFlags.map((flag, idx) => (
-                    <li key={idx} className="flex items-start gap-2.5">
-                      <svg
-                        className="mt-0.5 h-4 w-4 shrink-0 text-[var(--gold)]"
-                        viewBox="0 0 20 20"
-                        fill="currentColor"
-                      >
-                        <path
-                          fillRule="evenodd"
-                          d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
-                          clipRule="evenodd"
-                        />
-                      </svg>
-                      <span className="text-sm text-[var(--text-secondary)]">{stripMarkdown(flag)}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="flex items-center gap-2.5 rounded-md bg-[var(--accent-light)] p-3">
-                  <svg
-                    className="h-5 w-5 text-[var(--accent)]"
-                    viewBox="0 0 20 20"
-                    fill="currentColor"
-                  >
-                    <path
-                      fillRule="evenodd"
-                      d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                      clipRule="evenodd"
-                    />
-                  </svg>
-                  <span className="text-sm font-medium text-[var(--accent)]">
-                    No obvious red flags detected
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* AI verification */}
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-6">
-              <h2 className="mb-4 text-base font-semibold text-[var(--text-primary)]">
-                AI Verification
-              </h2>
-              <div className="rounded-md bg-[var(--background)] p-4">
-                <div className="prose prose-sm max-w-none">
-                  {result.aiAnalysis.split('\n').map((line, idx) => {
-                    if (line.trim() === '') return <br key={idx} />;
-                    return (
-                      <p key={idx} className="mb-2 text-sm leading-relaxed text-[var(--text-secondary)]">
-                        {stripMarkdown(line)}
-                      </p>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Sources */}
-              {result.sources && result.sources.length > 0 && (
-                <div className="mt-4 border-t border-[var(--border)] pt-4">
-                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
-                    Sources
-                  </h3>
-                  <ul className="space-y-1">
-                    {result.sources.map((source, idx) => (
-                      <li key={idx}>
-                        <a
-                          href={source}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-xs text-[var(--accent)] underline hover:text-[var(--accent-hover)]"
-                        >
-                          {source}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
+        {result && <ScamResult result={result} />}
       </div>
     </div>
   );

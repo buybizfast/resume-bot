@@ -122,7 +122,7 @@ export const blogPosts: BlogPost[] = [
     tags: ['ATS resume', 'applicant tracking system', 'resume tips', 'job search', 'ATS optimization'],
     content: `
 <h2>What Is an ATS and Why Does It Matter for Your Resume?</h2>
-<p><strong>An Applicant Tracking System (ATS) is software that automatically scans, parses, and ranks resumes before a human recruiter ever sees them: and over 98% of Fortune 500 companies use one.</strong> If your resume is not formatted correctly or lacks the right keywords, it gets filtered out automatically regardless of your qualifications. Understanding how ATS works is the first step to getting past it.</p>
+<p><strong>An Applicant Tracking System (ATS) is software that automatically scans, parses, and ranks resumes before a human recruiter ever sees them: and over 98% of Fortune 500 companies use one.</strong> Every employer sets theirs up differently. A clear resume that uses the job post's own words, where they are true for you, is easier for both the software and the recruiter to match.</p>
 
 <h2>What Resume Format Works Best for ATS?</h2>
 <p><strong>A single-column, chronological resume in a standard font (such as Arial, Calibri, or Times New Roman) at 10–12pt size is the most ATS-compatible format.</strong> Avoid tables, text boxes, headers/footers for important content, graphics, and columns: ATS parsers read left to right and top to bottom, and complex layouts cause parsing errors that bury your information.</p>
@@ -143,7 +143,7 @@ export const blogPosts: BlogPost[] = [
 <p><strong>One page for candidates with under ten years of experience; two pages for senior professionals: ATS systems do not penalize length, but human recruiters who receive your resume after ATS filtering prefer concise documents.</strong> Every bullet point should start with a strong action verb and contain a quantifiable result where possible (e.g., "Reduced customer churn by 23% by implementing proactive outreach sequences").</p>
 
 <h2>What Is a Good ATS Score for a Resume?</h2>
-<p><strong>An ATS match score of 75% or higher against a specific job description gives you a strong chance of passing the automated filter and reaching a recruiter.</strong> Scores below 60% suggest your resume is missing critical keywords or skills the employer prioritizes. Use our free <a href="/editor">ATS resume scorer</a> to check your score against any job description in real time.</p>
+<p><strong>There is no universal ATS score. Every scoring tool, ours included, uses its own checklist, and no tool can see how an employer's system is set up.</strong> Use a score to find what is missing or unclear, not as a prediction. Our free <a href="/editor">resume match score</a> shows what every point is based on.</p>
 
 <h2>Quick ATS Optimization Checklist</h2>
 <ul>
@@ -183,7 +183,7 @@ export const blogPosts: BlogPost[] = [
               name: 'What is an ATS and why does it matter for your resume?',
               acceptedAnswer: {
                 '@type': 'Answer',
-                text: 'An Applicant Tracking System (ATS) is software that automatically scans, parses, and ranks resumes before a human recruiter ever sees them: over 98% of Fortune 500 companies use one. If your resume lacks the right keywords or uses incompatible formatting, it gets filtered out automatically.',
+                text: 'An Applicant Tracking System (ATS) is software that automatically scans, parses, and ranks resumes before a human recruiter ever sees them: over 98% of Fortune 500 companies use one. Every employer sets theirs up differently, so a clear resume that matches the job post is the best approach.',
               },
             },
             {
@@ -199,7 +199,7 @@ export const blogPosts: BlogPost[] = [
               name: 'What is a good ATS score for a resume?',
               acceptedAnswer: {
                 '@type': 'Answer',
-                text: 'An ATS match score of 75% or higher against a specific job description gives you a strong chance of passing the automated filter. Scores below 60% suggest your resume is missing critical keywords or skills.',
+                text: 'There is no universal ATS score. Every scoring tool uses its own checklist, and no tool can see how an employer has set up its system. Use a score to find what is missing or unclear, not as a prediction.',
               },
             },
           ],

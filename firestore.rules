@@ -1,0 +1,29 @@
+// Suggested Firestore rules. NOT deployed by this repo. Compare with the live rules in
+// the Firebase console before publishing.
+//
+// The browser creates a person's own user record at first sign-in (AuthProvider.tsx).
+// Without rules like these, someone could create or edit that record with free credits
+// or isAdmin set to true. Everything else goes through the server, which skips rules.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email', 'displayName', 'freeFixesUsed', 'freeFixesLimit',
+             'fixesRemaining', 'totalPaidFixes', 'isAdmin', 'createdAt', 'updatedAt'])
+        && request.resource.data.email == request.auth.token.get('email', '')
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() < 200
+        && request.resource.data.freeFixesUsed == 0
+        && request.resource.data.freeFixesLimit == 1
+        && request.resource.data.fixesRemaining == 0
+        && request.resource.data.totalPaidFixes == 0
+        && request.resource.data.isAdmin == false;
+      allow update, delete: if false;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

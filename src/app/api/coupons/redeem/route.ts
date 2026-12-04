@@ -1,14 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyAuth, handleAuthError } from '@/lib/auth-helpers';
+import { verifyAuth } from '@/lib/auth-helpers';
 import { adminDb } from '@/lib/firebase/admin';
 import { FieldValue } from 'firebase-admin/firestore';
+import { errorResponse, readJson, text, tooMany } from '@/lib/api-input';
+import { acquireLock, consume, LIMITS, releaseLock } from '@/lib/limits';
 
 export async function POST(request: NextRequest) {
+  let locked = '';
   try {
     const { uid } = await verifyAuth(request);
-    const body = await request.json();
+    // Stops guessing codes, and stops one person redeeming a code twice at the same moment.
+    if (!(await consume(LIMITS.couponTries, uid))) {
+      return tooMany('Too many tries. Please wait an hour and try again.');
+    }
+    if (!(await acquireLock(`coupon:${uid}`))) return tooMany('Please wait a moment and try again.');
+    locked = `coupon:${uid}`;
 
-    const code = (body.code || '').trim().toUpperCase();
+    const body = await readJson(request, 5_000);
+    const code = text(body, 'code', 'Coupon code', 60, false).toUpperCase();
     if (!code) {
       return NextResponse.json({ error: 'Please enter a coupon code.' }, { status: 400 });
     }
@@ -87,6 +96,8 @@ export async function POST(request: NextRequest) {
       message: `${fixesGranted} fix${fixesGranted === 1 ? '' : 'es'} added to your account!`,
     });
   } catch (error) {
-    return handleAuthError(error);
+    return errorResponse(error, 'POST /api/coupons/redeem');
+  } finally {
+    if (locked) await releaseLock(locked);
   }
 }

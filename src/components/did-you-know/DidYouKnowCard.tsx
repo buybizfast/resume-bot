@@ -250,7 +250,7 @@ export default function DidYouKnowCard() {
         ) : recommendations.length > 0 ? (
           <div className="space-y-1.5">
             <p className="text-[10px] font-medium text-purple-500">
-              Stand out by adding these AI skills to your resume:
+              Small projects you could build to learn AI in your field:
             </p>
             {recommendations.map((rec, idx) => (
               <div key={idx} className="group">
@@ -297,7 +297,7 @@ export default function DidYouKnowCard() {
                     {rec.resumeBullet && (
                       <div>
                         <p className="text-[9px] font-bold uppercase tracking-wider text-purple-500">
-                          Put this on your resume:
+                          Once you have built it, you could write:
                         </p>
                         <p className="mt-0.5 text-xs font-medium italic leading-relaxed text-[var(--text-primary)]">
                           &ldquo;{stripMarkdown(rec.resumeBullet)}&rdquo;
@@ -307,7 +307,7 @@ export default function DidYouKnowCard() {
                     {rec.whyItStandsOut && (
                       <div>
                         <p className="text-[9px] font-bold uppercase tracking-wider text-purple-500">
-                          Why recruiters care:
+                          What it shows:
                         </p>
                         <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
                           {stripMarkdown(rec.whyItStandsOut)}
